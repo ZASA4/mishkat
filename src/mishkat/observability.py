@@ -179,10 +179,12 @@ def configure_logging(level: str = "INFO", json_output: bool = False) -> None:
     for noisy in ("httpx", "httpcore", "urllib3", "PIL", "matplotlib", "sentence_transformers"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
-    renderer: structlog.typing.Processor = (
-        structlog.processors.JSONRenderer()
+    # ConsoleRenderer formats exceptions itself; adding `format_exc_info` in front of
+    # it double-renders and structlog warns. JSON output does need it.
+    tail: list[structlog.typing.Processor] = (
+        [structlog.processors.format_exc_info, structlog.processors.JSONRenderer()]
         if json_output
-        else structlog.dev.ConsoleRenderer(colors=sys.stderr.isatty())
+        else [structlog.dev.ConsoleRenderer(colors=sys.stderr.isatty())]
     )
 
     structlog.configure(
@@ -192,8 +194,7 @@ def configure_logging(level: str = "INFO", json_output: bool = False) -> None:
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso", utc=True),
             structlog.processors.StackInfoRenderer(),
-            structlog.processors.format_exc_info,
-            renderer,
+            *tail,
         ],
         wrapper_class=structlog.make_filtering_bound_logger(
             getattr(logging, level.upper(), logging.INFO)

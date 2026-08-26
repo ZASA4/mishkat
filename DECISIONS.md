@@ -65,3 +65,63 @@ placeholder function bodies, and commented-out code — wired into pre-commit an
 machine checks it. `grep` cannot tell a stub body from a real one; the AST pass can, and
 it correctly exempts `@abstractmethod` and `Protocol` members, which legitimately have
 empty bodies.
+
+### D-007 — Arabic in the sample corpus lives in formats that round-trip losslessly; Arabic PDFs are covered via a *scanned* PDF + an extraction-repair pass
+**Phase:** P1
+**Chose:** Generate Arabic sample material as PPTX / DOCX / Markdown / audio (all of which
+store logical Unicode), plus one deliberately **scanned** (image-only) Arabic PDF that
+exercises the OCR path and yields correct logical text *with word bounding boxes*.
+Separately, implement `arabic.repair_pdf_extraction()` in the PDF parser to handle the
+real-world case of Arabic PDFs whose text layer is presentation forms in visual order.
+**Rejected:** (a) Generating Arabic PDFs with PyMuPDF `insert_htmlbox`; (b) generating
+them with headless Chrome `--print-to-pdf`.
+**Why:** Both rejected options were measured, not assumed. `insert_htmlbox` produced
+Arabic presentation forms with broken ligature mappings
+(`الانتباه` → `ﺍƾ\x06ﻧﺘﺒﺎﻩ`). Chrome produced logical text but destroyed the lam-alef
+ligature (`الانتباه` → `االنتباه`, and with some fonts `النتباه` — a *lost* character)
+and moved sentence-final punctuation to the start of the line. Both corruptions are
+lossy, so a golden dataset built on them would have had unrecoverable ground truth and
+every Arabic eval number would have been measuring a font bug rather than the retriever.
+Using a scanned PDF instead is both honest and strictly harder: Tesseract with `ara`
+returns correct logical Unicode plus word boxes, so Arabic citations still open a PDF
+page with the passage highlighted. The repair pass ships anyway, with unit tests over
+synthetic presentation-form input, because users *will* feed Mishkat such PDFs.
+
+### D-008 — A chunk never spans two units
+**Phase:** P1
+**Chose:** Chunk boundaries are hard at page, slide, section and transcript-window
+edges. A chunk's `[char_start, char_end)` always indexes into exactly one unit's text.
+**Rejected:** Sliding a fixed token window across the whole document, which is what most
+RAG tutorials do.
+**Why:** A chunk that straddles pages 4 and 5 cannot be cited precisely, cannot be
+highlighted in the viewer, and cannot be scored by the eval harness — the ground-truth
+span would have to name two locations. Sliding windows retrieve marginally better on
+long prose and are strictly worse for everything Mishkat is actually for. The retrieval
+cost of hard boundaries is paid back two ways: the document title and heading trail are
+prepended to the embedded text (`chunking.embedding_text`), so a 60-token slide still
+has context to match against, and neighbouring chunks are pulled in at answer time.
+
+### D-009 — Word-level OCR boxes rather than page-level text
+**Phase:** P1
+**Chose:** OCR goes through Tesseract's TSV output, keeping every word's confidence and
+bounding box, then groups words into lines using Tesseract's own block/paragraph/line
+numbering.
+**Rejected:** `pytesseract.image_to_string`, which is one line of code.
+**Why:** Citation highlighting is a headline feature, and it must work for Arabic. A
+scanned Arabic page is exactly the case where a naive pipeline can only say "somewhere
+on page 3". Keeping the boxes means an OCR'd Arabic citation opens the page with the
+passage outlined, identically to a born-digital PDF. The confidence values also give a
+principled noise filter (words below 35 are dropped) instead of a regex guess.
+
+### D-010 — The sample corpus is a real 15-lecture course, not three toy files
+**Phase:** P1
+**Chose:** 15 lectures (8 English, 7 Arabic) written as genuine machine-learning
+material with checkable facts, rendered into 17 files across every supported format,
+producing 71 chunks split 36/35 between the languages.
+**Rejected:** A handful of short synthetic documents.
+**Why:** The evaluation is the centrepiece of this project, and an eval over 10 chunks
+is not an evaluation — Recall@10 would be 100% by construction and the ablation would
+show nothing. 71 chunks makes retrieval genuinely contested, the near-perfect language
+balance means the per-language breakdown compares like with like, and writing the
+Arabic lectures as original Arabic (rather than translations of the English ones) stops
+a cross-lingual model from scoring well by matching an English twin.

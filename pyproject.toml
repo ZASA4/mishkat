@@ -112,6 +112,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ARG", "TRY", "E501"]
+# Typer declares CLI flags as function parameters consumed by eager callbacks.
+"src/mishkat/cli.py" = ["ARG001"]
 "scripts/**" = ["TRY", "E501"]
 
 [tool.ruff.format]
@@ -131,8 +133,15 @@ show_error_codes = true
 pretty = true
 
 [[tool.mypy.overrides]]
+# PyMuPDF ships partial inline types: the classes are typed but most methods are not,
+# so `disallow_untyped_calls` fires on every `page.get_text(...)`. Relaxing that one
+# check for the PDF parser keeps the rest of the strict profile intact.
+module = ["mishkat.ingest.pdf"]
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
 module = [
-  "fitz.*", "pptx.*", "docx.*", "pytesseract.*", "lancedb.*", "bm25s.*",
+  "fitz.*", "pymupdf.*", "pptx.*", "docx.*", "pytesseract.*", "lancedb.*", "bm25s.*",
   "genanki.*", "sentence_transformers.*", "faster_whisper.*", "torch.*",
   "matplotlib.*", "Stemmer.*", "pyarrow.*", "sse_starlette.*", "PIL.*",
 ]
