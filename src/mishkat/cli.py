@@ -27,6 +27,12 @@ from mishkat.ingest.registry import ParserRegistry
 from mishkat.observability import bind_trace, configure_logging
 from mishkat.probes import PROBES
 from mishkat.retrieval.hybrid import HybridRetriever, RetrievalMode
+from mishkat.schemas import Rating
+from mishkat.study.anki import export_deck, validate_package
+from mishkat.study.flashcards import FlashcardError, FlashcardGenerator
+from mishkat.study.fsrs import FSRS, new_card
+from mishkat.study.mindmap import MindMapError, MindMapGenerator
+from mishkat.study.quiz import QuizError, QuizGenerator
 
 app = typer.Typer(
     name="mishkat",
@@ -37,9 +43,11 @@ app = typer.Typer(
 ingest_app = typer.Typer(help="Parse course material and inspect what comes out.")
 index_app = typer.Typer(help="Build and inspect the hybrid index.")
 retrieve_app = typer.Typer(help="Query the index and inspect the ranking.")
+study_app = typer.Typer(help="Flashcards, quizzes, mind maps and the review schedule.")
 app.add_typer(ingest_app, name="ingest")
 app.add_typer(index_app, name="index")
 app.add_typer(retrieve_app, name="retrieve")
+app.add_typer(study_app, name="study")
 
 console = Console()
 
@@ -407,6 +415,178 @@ def ask_command(
         await engine.aclose()
 
     asyncio.run(run())
+
+
+# --------------------------------------------------------------------------- study
+
+
+def _require_index(engine_or_retriever: object) -> None:
+    """Exit with a clear message if the index is missing or built by another model."""
+    settings = get_settings()
+    embedder = (
+        engine_or_retriever.retriever.embedder  # type: ignore[attr-defined]
+        if isinstance(engine_or_retriever, AnswerEngine)
+        else engine_or_retriever.embedder  # type: ignore[attr-defined]
+    )
+    reason = index_is_stale(embedder, settings)
+    if reason:
+        console.print(f"[red]{reason}[/red]")
+        raise typer.Exit(code=1)
+
+
+@study_app.command("flashcards")
+def study_flashcards(
+    topic: Annotated[str, typer.Argument(help="What to make cards about.")],
+    limit: Annotated[int, typer.Option("--limit", "-n", min=1, max=40)] = 10,
+    deck: Annotated[str, typer.Option("--deck")] = "Mishkat",
+    export: Annotated[
+        Path | None, typer.Option("--export", help="Write an Anki .apkg here.")
+    ] = None,
+    language: Annotated[str, typer.Option("--language", help="ar or en")] = "",
+) -> None:
+    """Generate source-attributed flashcards, optionally exporting to Anki."""
+    settings = get_settings()
+    retriever = HybridRetriever(settings)
+    _require_index(retriever)
+    generator = FlashcardGenerator(settings, retriever=retriever)
+
+    async def run() -> list:  # type: ignore[type-arg]
+        try:
+            return await generator.generate(
+                topic, deck=deck, limit=limit, language=language or None
+            )
+        finally:
+            await generator.aclose()
+
+    try:
+        cards = asyncio.run(run())
+    except FlashcardError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    for index, card in enumerate(cards, start=1):
+        console.rule(f"[bold]{index}/{len(cards)}[/bold]")
+        console.print(f"[cyan]Q[/cyan] {card.front}", markup=False, highlight=False)
+        console.print(f"[green]A[/green] {card.back}", markup=False, highlight=False)
+        console.print(f"[dim]{card.source_title} — {card.locator_label}[/dim]")
+
+    console.print(f"\n[green]{len(cards)} cards[/green]")
+    if export is not None:
+        path = export_deck(cards, export, deck_name=deck)
+        stats = validate_package(path)
+        console.print(
+            f"[green]exported[/green] {path} — {stats['notes']} notes, "
+            f"{stats['cards']} cards, {int(stats['bytes']) / 1024:.0f} KiB"
+        )
+
+
+@study_app.command("quiz")
+def study_quiz(
+    topic: Annotated[str, typer.Argument(help="What to quiz on.")],
+    mcq: Annotated[int, typer.Option("--mcq", min=0, max=12)] = 4,
+    short: Annotated[int, typer.Option("--short", min=0, max=8)] = 2,
+    language: Annotated[str, typer.Option("--language")] = "",
+) -> None:
+    """Generate a quiz and print it with an answer key."""
+    settings = get_settings()
+    retriever = HybridRetriever(settings)
+    _require_index(retriever)
+    generator = QuizGenerator(settings, retriever=retriever)
+
+    async def run() -> object:
+        try:
+            return await generator.generate(
+                topic, mcq_count=mcq, short_count=short, language=language or None
+            )
+        finally:
+            await generator.aclose()
+
+    try:
+        quiz = asyncio.run(run())
+    except QuizError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    for index, question in enumerate(quiz.questions, start=1):  # type: ignore[attr-defined]
+        console.rule(f"[bold]Q{index}[/bold] ({question.kind})")
+        console.print(question.prompt, markup=False, highlight=False)
+        for choice in question.choices:
+            console.print(f"   {choice.key}. {choice.text}", markup=False, highlight=False)
+        answer = question.correct_key or question.reference_answer
+        console.print(f"[dim]answer: {answer}[/dim]", highlight=False)
+        console.print(f"[dim]source: {question.source_title} — {question.locator_label}[/dim]")
+
+
+@study_app.command("mindmap")
+def study_mindmap(
+    topic: Annotated[str, typer.Argument(help="What to map.")],
+    output: Annotated[Path | None, typer.Option("--output", help="Write the Mermaid here.")] = None,
+) -> None:
+    """Generate a Mermaid mind map of a topic."""
+    settings = get_settings()
+    retriever = HybridRetriever(settings)
+    _require_index(retriever)
+    generator = MindMapGenerator(settings, retriever=retriever)
+
+    async def run() -> object:
+        try:
+            return await generator.generate(topic)
+        finally:
+            await generator.aclose()
+
+    try:
+        mindmap = asyncio.run(run())
+    except MindMapError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    console.print(mindmap.mermaid, markup=False, highlight=False)  # type: ignore[attr-defined]
+    for citation in mindmap.citations:  # type: ignore[attr-defined]
+        console.print(f"[dim][{citation.marker}] {citation.label}[/dim]")
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            f"```mermaid\n{mindmap.mermaid}\n```\n",  # type: ignore[attr-defined]
+            encoding="utf-8",
+        )
+        console.print(f"[green]written to {output}[/green]")
+
+
+@study_app.command("schedule")
+def study_schedule(
+    grades: Annotated[
+        str, typer.Option("--grades", help="Comma-separated grades to simulate, e.g. 3,3,1,3")
+    ] = "3,3,3",
+    retention: Annotated[float, typer.Option("--retention", min=0.7, max=0.99)] = 0.9,
+) -> None:
+    """Show how FSRS schedules a card through a sequence of grades."""
+    scheduler = FSRS(request_retention=retention)
+    card = new_card("demo")
+    moment = card.due
+
+    table = Table(title=f"FSRS schedule (target retention {retention:.0%})")
+    for column in ("review", "grade", "state", "stability", "difficulty", "next interval"):
+        table.add_column(column, justify="right" if column != "state" else "left")
+
+    for index, raw in enumerate(grades.split(","), start=1):
+        value = raw.strip()
+        if not value.isdigit() or not 1 <= int(value) <= 4:
+            console.print(f"[red]grade {value!r} is not 1-4[/red]")
+            raise typer.Exit(code=1)
+        rating = Rating(int(value))
+        card, _ = scheduler.review(card, rating, now=moment)
+        table.add_row(
+            str(index),
+            rating.name,
+            card.state.value,
+            f"{card.stability:.2f}",
+            f"{card.difficulty:.2f}",
+            f"{card.scheduled_days:.0f} d" if card.scheduled_days else "< 1 d",
+        )
+        moment = card.due
+
+    console.print(table)
+    console.print(f"next buttons (days): {scheduler.preview(card, now=moment)}")
 
 
 def main() -> None:

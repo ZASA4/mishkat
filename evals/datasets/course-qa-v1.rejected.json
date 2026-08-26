@@ -1,0 +1,277 @@
+[
+  {
+    "question": "How does gradient clipping help with vanishing gradients in deep networks?",
+    "chunk_id": "03_neural_networks-acb57d3cfab55459:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "What happens if every weight in a neural network layer is initialized to zero?",
+    "chunk_id": "03_neural_networks-acb57d3cfab55459:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "What does scaled dot-product attention do with queries and key-value pairs?",
+    "chunk_id": "04_transformers_and_attention-dc2609633ff90f36:0001",
+    "reason": "only 2 usable keywords (need 3)"
+  },
+  {
+    "question": "كيف يتم تقسيم البيانات في خوارزمية المتوسّطات-ك؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.33)"
+  },
+  {
+    "question": "ما هو التحليل الذي يستخدم لتقليل الأبعاد في تعلم الآلة؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0002",
+    "reason": "another chunk matches the answer better than the cited one"
+  },
+  {
+    "question": "ما هو الغرض من تقسيم البيانات إلى ثلاثة أقسام في النهج التقليدي؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما هو عدد الطيّات المعتاد في تقسيم البيانات باستخدام التحقّق المتقاطع بطيّات-ك؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0003",
+    "reason": "only 2 usable keywords (need 3)"
+  },
+  {
+    "question": "كيف يمكن أن يؤدي النموذج عالي التباين إلى أداء ضعيف؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.71)"
+  },
+  {
+    "question": "ما هي العلامة التشخيصية للفجوة بين انحدار التدريب والتحقق؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.60)"
+  },
+  {
+    "question": "ما الفرق بين تسوية ل1 وتسوية ل2؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0005",
+    "reason": "answer not entailed by the cited span (coverage 0.88)"
+  },
+  {
+    "question": "ما الدالة المستخدمة في طبقة الخرج؟",
+    "chunk_id": "07_alshabakat_alasabiya-e29b1249563c986a:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "",
+    "chunk_id": "07_alshabakat_alasabiya-e29b1249563c986a:0003",
+    "reason": "model returned no parseable JSON after a retry"
+  },
+  {
+    "question": "",
+    "chunk_id": "07_alshabakat_alasabiya-e29b1249563c986a:0004",
+    "reason": "model returned no parseable JSON after a retry"
+  },
+  {
+    "question": "ما السبب وراء قسمة حاصل ضرب مصفوفة الاستعلامات في منقول مصفوفة المفاتيح على الجذر التربيعي لبعد المفتاح؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0001",
+    "reason": "question lifts a 6-word phrase from the passage"
+  },
+  {
+    "question": "كيف يمكن تسمية العملية عندما تأتي الاستعلامات والمفاتيح والقيم من التسلسل نفسه؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0001",
+    "reason": "question lifts a 6-word phrase from the passage"
+  },
+  {
+    "question": "ما الفائدة من استخدام عدة رؤوس انتباه بدلاً من واحدة؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "كم عدد الرؤوس المستخدمة في النموذج الأساسي؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هو العنصر الهام في بنية المُرمِّز والمُفكِّك؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "ما هو الحل المقترح للتغلب على تحديات كلفة الانتباه؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما هو الغرض الرئيسي من تطابق الكلمات العربية قبل الفهرسة أو المطابقة؟",
+    "chunk_id": "09_muaalajat_allugha_alarabiya-6331553832a9cbc8:0000",
+    "reason": "answer not entailed by the cited span (coverage 0.50)"
+  },
+  {
+    "question": "لماذا يجب أخذ في الحسبان استخدام الأرقام العربية-الهندية في تقدير أطوال المقاطع وميزانيات السياق؟",
+    "chunk_id": "09_muaalajat_allugha_alarabiya-6331553832a9cbc8:0000",
+    "reason": "answer not entailed by the cited span (coverage 0.50)"
+  },
+  {
+    "question": "ما المشكلة التي تواجه البحث والمقارنة في ملفات PDF القديمة؟",
+    "chunk_id": "09_muaalajat_allugha_alarabiya-6331553832a9cbc8:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "كيف يمكن إصلاح مشكلة تخزين أشكال الحروف المتصلة في ملفات PDF؟",
+    "chunk_id": "09_muaalajat_allugha_alarabiya-6331553832a9cbc8:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "How does L1 regularization differ from L2 in terms of weight handling?",
+    "chunk_id": "10_office_hours_regularisation_en-34762f389eb0d04b:0000",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "لماذا يكون تعلم التبعيات البعيدة أسهل في الشبكات ذات الانتباه الذاتي؟",
+    "chunk_id": "11_saaat_maktabiya_alintibah_ar-0a4afcd4de33c2c7:0000",
+    "reason": "answer not entailed by the cited span (coverage 0.86)"
+  },
+  {
+    "question": "لماذا كانت نوافذ السياق قصيرة تاريخيًا؟",
+    "chunk_id": "11_saaat_maktabiya_alintibah_ar-0a4afcd4de33c2c7:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هو حجم مصفوفة الانتباه؟",
+    "chunk_id": "11_saaat_maktabiya_alintibah_ar-0a4afcd4de33c2c7:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "How does distributional semantics help in addressing the limitations of one-hot vectors?",
+    "chunk_id": "13_word_embeddings_and_language_models-e096064b57540e29:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "What is the issue with the distance between words in one-hot vector representation?",
+    "chunk_id": "13_word_embeddings_and_language_models-e096064b57540e29:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "What is the typical dimensionality of vectors learned by Word2vec?",
+    "chunk_id": "13_word_embeddings_and_language_models-e096064b57540e29:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "How does BERT's training method differ from previous models like ELMo?",
+    "chunk_id": "13_word_embeddings_and_language_models-e096064b57540e29:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "What is the consequence of evaluating a system only on questions it can answer?",
+    "chunk_id": "14_retrieval_augmented_generation-819d58ea8f234080:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "ما الخطوتان الأساسيتان في خوارزمية المتوسّطات-ك؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما المشكلة الرئيسية التي تعاني منها خوارزمية المتوسّطات-ك؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "كيف يمكن وصف حالة التجميع المحكم باستخدام معامل الظلّ؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "ما هو العيب الرئيسي للتجميع الهرمي؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "كيف يمكن استخدام خوارزمية التجميع الهرمي؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.50)"
+  },
+  {
+    "question": "ما هو الهدف الرئيسي لتحليل المكونات الرئيسية؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "لماذا قد يفشل تحليل المكونات الرئيسية في البيانات ذات البنية المنحنية؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما هي المشكلة التي قد تحدث عند استخدام خوارزميتتي-سني ويوماب لتصوّر البيانات؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما هو النوع الأكثر خطورة من انحيازات الذكاء الاصطناعي؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "كيف يمكن للبيانات المشوهة أن تؤثر على النموذج؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هي العوامل التي يمكن أن تؤدي إلى انحياز التمثيل في النموذج؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "لماذا يعتبر اختيار مقياس العدالة قرارًا قيميًا؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.86)"
+  },
+  {
+    "question": "كيف يمكن أن تحدّ الخصوصية التفاضلية من آثار البيانات الفردية؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.17)"
+  },
+  {
+    "question": "ما هي الميزة الأساسية للخصوصية التفاضلية والتعلم الاتّحادي مقارنة بالمعالجة السحابية؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "ما هو الشرط الذي يحوّل نظام التفسير الإسناد إلى أداة بحث يمكن مراجعتها؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هو الفرق بين الشفافية في الأنظمة التنبؤية والأنظمة المولّدة؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "ما هو المعيار الذي يقيس نسبة الإيجابات الصحيحة إلى كل ما تنبأ به النظام إيجابًا؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0001",
+    "reason": "question lifts a 6-word phrase from the passage"
+  },
+  {
+    "question": "كيف يتم حساب الكسب التراكمي المخصوم المعيَّر؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما الفائدة من استخدام الكسب التراكمي المخصوم المعيَّر في تقييم أنظمة الاسترجاع؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما هو المعيار الذي يستخدم لقياس مدى دعم كل ادعاء في الإجابة بواسطة السياق المسترجَع؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "ما هو المعيار الذي يُهمَل غالبًا في تقييم أنظمة الاسترجاع والتوليد؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0003",
+    "reason": "only 2 usable keywords (need 3)"
+  },
+  {
+    "question": "لماذا يجب قياس ذروة استهلاك الذاكرة وزمن بناء الفهرس؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0004",
+    "reason": "question lifts a 7-word phrase from the passage"
+  },
+  {
+    "question": "ما هي الأرقام التي يجب ذكرها مع أرقام الذاكرة والبنية التحتية؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.33)"
+  }
+]

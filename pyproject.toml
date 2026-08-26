@@ -115,8 +115,12 @@ ignore = [
 # Typer declares CLI flags as function parameters consumed by eager callbacks.
 "src/mishkat/cli.py" = ["ARG001"]
 # Prompt text is a literal contract with the model: re-wrapping it to satisfy a line
-# length would change the tokens the model sees.
+# length would change the tokens the model sees, and the Arabic prompts cannot be
+# wrapped at all without inserting whitespace mid-sentence.
 "src/mishkat/generation/prompts.py" = ["E501"]
+"src/mishkat/study/mindmap.py" = ["E501"]
+"src/mishkat/study/quiz.py" = ["E501"]
+"src/mishkat_eval/generate.py" = ["E501"]
 "scripts/**" = ["TRY", "E501"]
 
 [tool.ruff.format]

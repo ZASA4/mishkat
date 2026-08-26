@@ -22,7 +22,7 @@ from starlette.types import ASGIApp
 
 from mishkat import __version__
 from mishkat.api.deps import AppState
-from mishkat.api.routes import chat, debug, health, library
+from mishkat.api.routes import chat, debug, health, library, study
 from mishkat.api.schemas import ErrorResponse
 from mishkat.config import Settings, get_settings
 from mishkat.observability import configure_logging, current_trace_id, get_logger
@@ -130,6 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health.router)
     application.include_router(chat.router)
     application.include_router(library.router)
+    application.include_router(study.router)
     application.include_router(debug.router)
 
     @application.exception_handler(Exception)

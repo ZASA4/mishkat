@@ -246,3 +246,66 @@ endpoint exists to show a citation's source, so nothing else has any business le
 the machine. Verified: `../../../etc/passwd`, `/etc/passwd`, `~/.ssh/id_rsa` and a
 symlink escape all return 403; `pyproject.toml` returns 403; a `.env` inside the corpus
 returns 415.
+
+### D-021 — The eval harness verifies entailment mechanically, never with an LLM judge
+**Phase:** P4
+**Chose:** Generate candidate questions with the local model, then accept or reject each
+one with deterministic checks: every content word of the proposed answer must appear in
+the cited span, the question must not lift a six-word phrase from it, and the cited chunk
+must be the best match for the answer across the whole corpus.
+**Rejected:** An LLM-as-judge entailment check, which is what most RAG eval harnesses do.
+**Why:** The only model available offline is the same 7B that generated the questions, and
+a system grading its own output is not evidence. Mechanical checks are weaker in principle
+and far stronger in practice here: they are reproducible, they cost nothing, and anyone
+can re-derive a verdict by re-running a pure function. It is also what lets the dataset be
+called *golden* rather than *generated*. Measured pass rate: 63% — 55 of 148 candidates
+rejected, with the reason recorded for each in `course-qa-v1.rejected.json`.
+
+### D-022 — A chunk that yields no candidates records a rejection
+**Phase:** P4
+**Chose:** `_generate_for_chunk` returns `(candidates, failure_reason)`, and the builder
+writes a rejection record when a chunk produces nothing.
+**Rejected:** Returning an empty list, which is the obvious signature.
+**Why:** Found the hard way. The first dataset build came out 14 Arabic / 55 English, and
+the cause was invisible: roughly sixteen Arabic chunks returned JSON the parser could not
+read, and an empty list leaves no trace anywhere. The skew was the *only* symptom of a
+parsing bug. Recording the failure turned a silent data-quality problem into a line in
+the rejects file. The fix that followed — an Arabic worked example in the prompt, one
+retry, and a tolerant shared parser — moved the split to 40 / 63.
+
+### D-023 — One tolerant JSON parser in `mishkat/jsonparse.py`, not four
+**Phase:** P4/P5
+**Chose:** A shared `parse_json_objects()` that strips markdown fences, scans for a
+*balanced* bracket run, and attempts exactly two repairs (trailing commas, single-quoted
+keys).
+**Rejected:** A greedy `\[.*\]` regex per call site.
+**Why:** Four call sites ask a small model for JSON — flashcards, quizzes, mind maps, the
+eval dataset — and each would otherwise reimplement the tolerance with a different set of
+bugs. The greedy regex specifically fails on a real observed output: `[{...}] Let me know
+[if] you need more` swallows the trailing prose. The repairs are deliberately bounded at
+two: silently "fixing" arbitrary malformed output is how you end up with quietly wrong
+data. It also removed a layering violation — `mishkat.study` was importing private helpers
+from `mishkat_eval`.
+
+### D-024 — The deterministic test provider emits real structured JSON
+**Phase:** P5
+**Chose:** Extend `EchoProvider` to recognise the flashcard, quiz and mind-map prompt
+schemas and return genuine extractive JSON built from the passages it was given.
+**Rejected:** Leaving it answer-only and testing the study generators with bespoke fakes.
+**Why:** Without it, three whole features — generation, validation, rendering — would be
+exercised only against a fake written for the test, so CI would never run the code that
+actually ships. With it, the full generate → validate → render path runs on
+`ubuntu-latest` with no model and no network, which is the same reason the hashing
+embedder exists (D-004). It stays a stand-in for an *external service*, not a mock of
+Mishkat's own logic.
+
+### D-025 — Grading is lexical and explainable, not model-scored
+**Phase:** P5
+**Chose:** Short answers are scored by content-word coverage of the reference answer, and
+the feedback names the missing words.
+**Rejected:** Asking the LLM to grade the student's answer.
+**Why:** A model-assigned grade changes between runs and cannot be explained back to the
+person being graded, which is the one thing a study tool must be able to do. Coverage is
+cruder, instant, reproducible, and produces feedback of the form "close — you missed:
+stability, retrievability", which is actionable. The same reasoning as D-021, applied to
+the user-facing side.
