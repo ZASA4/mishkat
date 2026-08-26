@@ -170,3 +170,43 @@ def test_index_build_and_clear_round_trip(
     assert cleared.exit_code == 0, cleared.stdout
     assert not (tmp_path / "data" / "index" / "manifest.json").exists()
     reset_settings_cache()
+
+
+def test_ask_command_answers_with_citations(cli_env: None) -> None:
+    from mishkat.config import reset_settings_cache
+
+    result = runner.invoke(
+        app, ["ask", "what are the beta values in Adam", "--mode", "hybrid", "--no-stream"]
+    )
+    reset_settings_cache()
+    assert result.exit_code == 0, result.stdout
+    output = plain(result.stdout)
+    assert "[1]" in output
+    assert "optimisation.md" in output
+    assert "chars" in output
+
+
+def test_ask_command_streams(cli_env: None) -> None:
+    result = runner.invoke(app, ["ask", "what is Adam", "--mode", "hybrid"])
+    assert result.exit_code == 0, result.stdout
+    assert plain(result.stdout).strip()
+
+
+def test_ask_command_reports_a_refusal(cli_env: None) -> None:
+    result = runner.invoke(
+        app, ["ask", "atomic mass of ununoctium", "--mode", "hybrid", "--no-stream"]
+    )
+    assert result.exit_code == 0, result.stdout
+    assert "refused" in plain(result.stdout)
+
+
+def test_ask_command_requires_an_index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from mishkat.config import reset_settings_cache
+
+    monkeypatch.setenv("MISHKAT_DATA_DIR", str(tmp_path / "nothing"))
+    monkeypatch.setenv("MISHKAT_EMBEDDING_MODEL", "hash-test")
+    reset_settings_cache()
+    result = runner.invoke(app, ["ask", "anything"])
+    reset_settings_cache()
+    assert result.exit_code == 1
+    assert "no index" in plain(result.stdout)

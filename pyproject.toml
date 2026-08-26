@@ -114,6 +114,9 @@ ignore = [
 "tests/**" = ["ARG", "TRY", "E501"]
 # Typer declares CLI flags as function parameters consumed by eager callbacks.
 "src/mishkat/cli.py" = ["ARG001"]
+# Prompt text is a literal contract with the model: re-wrapping it to satisfy a line
+# length would change the tokens the model sees.
+"src/mishkat/generation/prompts.py" = ["E501"]
 "scripts/**" = ["TRY", "E501"]
 
 [tool.ruff.format]

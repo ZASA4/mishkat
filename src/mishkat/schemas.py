@@ -271,6 +271,10 @@ class Citation(BaseModel):
     char_start: int = Field(ge=0)
     char_end: int = Field(ge=0)
     score: float = 0.0
+    #: True when the marker was recovered by span matching because the model omitted
+    #: it, rather than written by the model. Reported separately by the eval harness,
+    #: because the two are not equally trustworthy.
+    derived: bool = False
 
     @property
     def label(self) -> str:

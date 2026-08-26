@@ -181,3 +181,68 @@ supervisor — leaves structlog writing to a closed file and raising
 `ValueError: I/O operation on closed file` from inside a log call, i.e. logging takes
 down the thing it was supposed to be observing. The proxy costs one attribute lookup per
 line. A regression test replaces and closes stderr mid-test.
+
+### D-016 — Prompt the model *in* the answer's language, with a worked example
+**Phase:** P3
+**Chose:** Two complete system prompts, one English and one Arabic, each stating the
+required output language explicitly and each ending with a two-line format exemplar
+showing citation markers in place.
+**Rejected:** One English system prompt with "answer in the user's language".
+**Why:** Measured, not guessed. With a single English system prompt, qwen2.5:7b-q4
+answered an Arabic question *in Chinese*, and separately produced fluent Arabic with no
+citation markers at all — which the pipeline then had to treat as ungrounded. Writing
+the prompt in Arabic fixed the language drift; adding the exemplar fixed the missing
+markers (`derived: 0` across every subsequent Arabic test question). Two prompts is
+more text to maintain and it is the only thing that worked at this model size.
+
+### D-017 — Recover missing citations by span matching rather than refusing
+**Phase:** P3
+**Chose:** When the model returns prose with no markers, `attribute_uncited()` matches
+each answer sentence against the supplied passages and adds a marker where the overlap
+clears 0.40, flagging those citations `derived=True`.
+**Rejected:** Treating an uncited answer as ungrounded and refusing.
+**Why:** Refusing costs twice — a correct answer is thrown away *and* the refusal-
+accuracy metric is corrupted by a false refusal, which is the direction that makes the
+system look more honest than it is. Attribution is verification, not invention: a marker
+is only added when the passage genuinely contains the sentence's content words. The
+`derived` flag exists so the evaluation can report model-written and recovered citations
+separately rather than quietly pooling them.
+
+### D-018 — A single deterministic retry on script contamination, never a loop
+**Phase:** P3
+**Chose:** If more than 1% of an answer's characters come from CJK, Cyrillic, Hangul or
+Devanagari, retry once with a corrective instruction and keep whichever attempt is
+cleaner.
+**Rejected:** Retrying until clean; ignoring it; post-processing the characters out.
+**Why:** A quantised 7B model occasionally emits a run of another script mid-sentence —
+usually a correct translation of what it meant to say, which makes the failure invisible
+to any check based on length or citations. Stripping the characters would leave a
+mutilated sentence. A retry loop turns a cosmetic defect into an unbounded latency bug,
+and a corrective instruction that fails once will fail five times. One retry, then take
+the better of the two.
+
+### D-019 — The trace id is minted in middleware, not in the handler
+**Phase:** P3
+**Chose:** `TraceHeaderMiddleware` allocates the id and puts it on `request.state`;
+handlers pass it into `bind_trace`.
+**Rejected:** Reading `current_trace_id()` in the middleware after the handler returns.
+**Why:** Found by curl, not by reading. A handler-scoped `bind_trace` has already exited
+by the time the middleware sees the response, so the context variable is empty and
+`X-Trace-Id` silently goes missing — which defeats the whole point of handing users an
+id they can look up. Minting it at the edge guarantees the header and
+`/api/debug/trace/{id}` always agree.
+
+### D-020 — Serving source files: containment check plus an extension allow-list
+**Phase:** P3
+**Chose:** `resolve()` the client-supplied path (collapsing `..` and following symlinks)
+and require the result to sit inside `corpus_dir` or `upload_dir`; then require the
+extension to be on an allow-list of exactly the formats Mishkat ingests.
+**Rejected:** Rejecting paths containing `..`; a deny-list of dangerous extensions.
+**Why:** String-level `..` filtering is defeated by encoding and by symlinks, and a
+symlink planted inside the corpus is the realistic attack here, not a hand-typed
+`../../etc/passwd`. Resolving first and checking containment afterwards handles both,
+and is tested against both. The allow-list is the second, independent layer: the
+endpoint exists to show a citation's source, so nothing else has any business leaving
+the machine. Verified: `../../../etc/passwd`, `/etc/passwd`, `~/.ssh/id_rsa` and a
+symlink escape all return 403; `pyproject.toml` returns 403; a `.env` inside the corpus
+returns 415.

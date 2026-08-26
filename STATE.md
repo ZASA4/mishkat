@@ -3,8 +3,8 @@
 > Rewritten at the end of every phase. If you are a new session with zero history,
 > read `CLAUDE.md`, then this file, then run the "next command".
 
-**Last updated:** end of P2
-**Branch:** `main` · **Working tree:** clean after the P2 commit
+**Last updated:** end of P3
+**Branch:** `main` · **Working tree:** clean after the P3 commit
 
 ---
 
@@ -15,8 +15,8 @@
 | P0 Scaffold | ✅ done |
 | P1 Ingestion + Arabic + chunking | ✅ done |
 | P2 Indexing + hybrid retrieval | ✅ done |
-| P3 Rerank + generation + streaming API | ⏭ next (reranker itself is done) |
-| P4 Eval harness + ablation | ⬜ |
+| P3 Rerank + generation + citations + streaming API | ✅ done |
+| P4 Eval harness + golden dataset + ablation | ⏭ next |
 | P5 Study tools | ⬜ |
 | P6 Frontend | ⬜ |
 | P7 Hardening + docs | ⬜ |
@@ -24,71 +24,72 @@
 
 ## What exists and is verified
 
-**P0** — toolchain, config, structlog + traces, domain models, CI, quality gates.
+**P0–P2** — toolchain and quality gates; Arabic normalization + mojibake repair; five
+parsers with exact provenance; provenance-preserving chunker; 15-lecture bilingual
+corpus (17 files, 71 chunks); BGE-M3 on MPS + LanceDB + Arabic-aware BM25 + RRF +
+fp16 cross-encoder, all four retrieval modes behind one code path.
 
-**P1** — Arabic normalization + mojibake repair, five parsers with exact provenance,
-provenance-preserving chunker, a 15-lecture bilingual corpus (17 files, 71 chunks).
+**P3** —
+- `llm/` — `LLMProvider` ABC with **Ollama (default)**, OpenAI-compatible, Anthropic and
+  a deterministic `EchoProvider` for CI. Selected purely by `MISHKAT_LLM_PROVIDER`.
+- `generation/prompts.py` — separate Arabic and English system prompts, each written in
+  its own language, each carrying the exact refusal sentence and a citation-format
+  exemplar. Both forbid other writing systems.
+- `generation/citations.py` — marker parsing (`[1]`, `[1][3]`, `[1، 3]`, `[٢]`), span
+  resolution to exact character offsets, contiguous renumbering, and `attribute_uncited`
+  which recovers markers by span matching when the model omits them (`derived=True`).
+- `generation/answer.py` — the pipeline, blocking and streaming, plus refusal detection
+  and a one-shot retry when the model emits foreign script.
+- `api/` — FastAPI: `/health`, `/api/ask`, `/api/ask/stream` (SSE), `/api/search`,
+  `/api/library`, `/api/source` (path-traversal + extension guarded),
+  `/api/debug/trace/{id}` and `/api/debug/traces`. Trace id minted in middleware.
+- CLI: `mishkat ask "..."` with streaming and citation output.
 
-**P2** —
-- `index/embeddings.py` — BGE-M3 on **MPS** (1024d), fallback chain
-  bge-m3 → multilingual-e5-small → deterministic `HashingEmbedder`, which is what lets
-  CI run the whole retrieval pipeline with no downloads.
-- `index/vectorstore.py` — embedded LanceDB; chunks stored as a JSON payload so
-  provenance round-trips byte-exactly; language/doc filters; SQL-quote escaping.
-- `index/lexical.py` — bm25s (Lucene k1=1.5, b=0.75) over the **bilingual analyzer**,
-  so `الطَّالِب` and `الطالب` are the same term; 2,767-term vocabulary on the corpus.
-- `retrieval/rrf.py` — Reciprocal Rank Fusion, k=60, rank-only.
-- `retrieval/rerank.py` — bge-reranker-v2-m3, fp16 on Metal, with `NullReranker` bypass.
-- `retrieval/hybrid.py` — one code path, four modes (`dense | bm25 | hybrid |
-  hybrid+rerank`), used unchanged by the P4 ablation.
-- `index/builder.py` — ingest → chunk → embed → persist, writing a manifest that makes
-  a model/dimension mismatch a startup error rather than silent nonsense.
-- CLI: `mishkat index build|stats|clear`, `mishkat retrieve query|probe`.
-
-### P2 gate output (real, on this M3 Pro)
-
-```
-$ python -m mishkat.cli index build --corpus sample_docs
-  stage    seconds
-  ingest    33.51   (audio transcription dominates)
-  chunk      0.08
-  embed      4.92   (71 chunks, BGE-M3, MPS)
-  persist    0.12
-  total     52.27
-  71 chunks from 17 documents · BAAI/bge-m3 (1024d) · languages {'en': 36, 'ar': 35}
-
-$ python -m mishkat.cli retrieve probe --mode <mode>     # 5 AR + 5 EN probes
-  mode           top-1 source   top-5 source   warm p50   warm p95
-  dense           7/10           9/10            47 ms      66 ms
-  bm25           10/10          10/10            11 ms      13 ms
-  hybrid          9/10          10/10            47 ms      56 ms
-  hybrid+rerank  10/10          10/10          1043 ms    1141 ms
-```
-
-Note: the probe queries are lexically close to the corpus, which is why BM25 alone does
-so well on them. They are a smoke test, not the evaluation — P4's golden set is
-paraphrased precisely so it cannot be solved by term overlap.
+### P3 gate output (real, on this M3 Pro)
 
 ```
+$ curl -sN -X POST localhost:8000/api/ask/stream -d '{"question":"Why divide by the
+  square root of d_k in scaled dot-product attention?","mode":"hybrid+rerank"}'
+event: start      → {"trace_id": "c66c857aecf240a4"}
+event: sources    → 6 passages, rank 1 = 04_transformers_and_attention.md
+event: token      → …streamed…
+event: citations  → [1] char_start 114, char_end 408, quote resolves to the exact
+                    two sentences about softmax saturation
+event: done       → refused=false, 33 tokens, 7583 ms, 4.35 tok/s
+
+$ curl -X POST localhost:8000/api/ask -d '{"question":"What is the atomic mass of
+  ununoctium?"}'   → refused: true, citations: 0
+
+$ curl localhost:8000/api/debug/trace/845c1471aa184124
+  api.search total 140.33 ms — retrieve.dense 137.54, retrieve.lexical 2.63, fuse 0.01
+
+$ path traversal   ../../../etc/passwd → 403 · /etc/passwd → 403
+                   sample_docs/../../../etc/hosts → 403 · pyproject.toml → 403
+                   symlink escape → blocked · .env inside corpus → 415
+$ oversized body   Content-Length 10^12 → 413
+
 $ make lint / typecheck / test
-  All checks passed! · Success: no issues found in 32 source files
-  279 passed · Total coverage: 90.02% (gate 80%)
+  All checks passed · Success: no issues found in 50 source files
+  397 passed in 14.81s · Total coverage: 89.97% (gate 80%)
 ```
+
+Arabic answers verified clean: 0.0000 foreign-script ratio, model-written markers
+(`derived: 0`), citations resolving to the right Arabic passages.
 
 ## Known issues / open threads
 
 - `web/` empty until P6; `scripts/dev.sh|demo.sh|freshclone_check.sh` land in P6/P7.
 - `README.md` is a placeholder until P7.
 - `evals/` datasets and `baseline.json` are created in P4.
-- Reranking dominates latency (p50 1043 ms of a ~1090 ms hybrid+rerank request). This is
-  the honest cost of a 568M-parameter cross-encoder on Metal and will be reported as
-  such in the benchmark table.
-- `.models/` holds ~4.7 GB (bge-m3, bge-reranker-v2-m3, faster-whisper-small); gitignored.
+- Generation is the slow stage on this hardware: qwen2.5:7b-q4 runs at ~4–8 tok/s, so a
+  short answer takes 7–12 s. Reranking adds ~1 s. Both will be reported honestly.
+- Citation precision is the weak spot to watch: the model sometimes cites a plausible
+  neighbouring passage. P4 measures exactly this.
 
 ## Exact next command
 
 ```bash
 cd /Users/nourhant/Dev/mishkat
-# P3: LLM provider abstraction, grounded generation, citation mapping, SSE API
-curl -s http://localhost:11434/api/tags | head -c 120   # confirm ollama is up
+# P4: golden dataset, retrieval + answer + systems metrics, ablation study
+make dataset && make eval && make eval-ablation
 ```

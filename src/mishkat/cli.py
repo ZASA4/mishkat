@@ -7,6 +7,7 @@ it is what makes the pipeline testable, scriptable and debuggable without a brow
 
 from __future__ import annotations
 
+import asyncio
 import time
 from pathlib import Path
 from typing import Annotated
@@ -18,6 +19,7 @@ from rich.table import Table
 from mishkat import __version__
 from mishkat.chunking import chunk_document
 from mishkat.config import get_settings
+from mishkat.generation.answer import AnswerEngine
 from mishkat.index.builder import IndexBuilder, index_is_stale, load_manifest
 from mishkat.index.lexical import BM25Index
 from mishkat.index.vectorstore import LanceVectorStore
@@ -338,6 +340,73 @@ def retrieve_probe(
     )
     if hits_at_k < len(PROBES):
         raise typer.Exit(code=1)
+
+
+# ----------------------------------------------------------------------------- ask
+
+
+@app.command("ask")
+def ask_command(
+    question: Annotated[str, typer.Argument(help="The question to answer.")],
+    top_k: Annotated[int, typer.Option("--top-k", "-k")] = 8,
+    mode: Annotated[str, typer.Option("--mode")] = "hybrid+rerank",
+    stream: Annotated[bool, typer.Option("--stream/--no-stream")] = True,
+    show_passages: Annotated[
+        bool, typer.Option("--passages", help="Show retrieved context.")
+    ] = False,
+) -> None:
+    """Ask a grounded question from the terminal."""
+    settings = get_settings()
+    engine = AnswerEngine(settings)
+
+    reason = index_is_stale(engine.retriever.embedder, settings)
+    if reason:
+        console.print(f"[red]{reason}[/red]")
+        raise typer.Exit(code=1)
+
+    selected = _mode_option(mode)
+    console.rule(f"[bold]{question}[/bold]")
+
+    async def run() -> None:
+        with bind_trace("cli.ask", question=question[:200]) as trace:
+            if stream:
+                citations: list = []  # type: ignore[type-arg]
+                refused = False
+                async for event in engine.stream(question, top_k=top_k, mode=selected, trace=trace):
+                    if event.kind == "token" and event.text:
+                        console.print(event.text, end="", markup=False, highlight=False)
+                    elif event.kind == "done":
+                        citations = event.citations or []
+                        refused = event.refused
+                        if event.text:
+                            console.print()
+                console.print()
+            else:
+                answer = await engine.answer(question, top_k=top_k, mode=selected, trace=trace)
+                console.print(answer.text, markup=False, highlight=False)
+                citations, refused = answer.citations, answer.refused
+
+            if refused:
+                console.print("\n[yellow]refused — the corpus does not support an answer[/yellow]")
+
+            for citation in citations:
+                marker = f"[{citation.marker}]"
+                console.print(
+                    f"\n[cyan]{marker}[/cyan] {citation.label}"
+                    f"{' [dim](attributed)[/dim]' if citation.derived else ''}"
+                )
+                console.print(
+                    f"    [dim]{Path(citation.source_path).name}"
+                    f" · chars {citation.char_start}-{citation.char_end}[/dim]"
+                )
+                console.print(f"    {citation.quote[:220]}", markup=False, highlight=False)
+
+            stages = ", ".join(f"{item.stage} {item.duration_ms:.0f}ms" for item in trace.stages)
+            console.print(f"\n[dim]{stages}[/dim]")
+
+        await engine.aclose()
+
+    asyncio.run(run())
 
 
 def main() -> None:
