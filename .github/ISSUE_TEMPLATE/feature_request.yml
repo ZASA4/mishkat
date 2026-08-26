@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a capability for Mishkat
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What does a student struggle to do today?
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations: { required: true }
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints this respects
+      options:
+        - label: Works fully offline (no paid API required)
+        - label: Works for Arabic as well as English
+        - label: Preserves citation provenance
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

@@ -1,0 +1,42 @@
+default_language_version:
+  python: python3.12
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^(web/package-lock\.json|uv\.lock)$
+      - id: end-of-file-fixer
+        exclude: ^(web/package-lock\.json|uv\.lock)$
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+        exclude: ^web/(tsconfig.*\.json|components\.json)$
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.14
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy (strict, src/)
+        entry: .venv/bin/mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: no-stubs
+        name: no TODO/FIXME/stub markers in src
+        entry: .venv/bin/python scripts/check_no_stubs.py
+        language: system
+        pass_filenames: false

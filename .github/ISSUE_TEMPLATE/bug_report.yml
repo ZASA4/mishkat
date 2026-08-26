@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in Mishkat behaves incorrectly
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for reporting. Mishkat runs entirely locally, so machine details matter a lot."
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you get instead?
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: The exact commands, and the document that triggered it if you can share it.
+      render: shell
+    validations: { required: true }
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Ingestion, Retrieval, Generation / citations, Study tools, Frontend, Eval harness, Setup]
+    validations: { required: true }
+  - type: dropdown
+    id: language
+    attributes:
+      label: Content language
+      options: [Arabic, English, Mixed, Not language-specific]
+    validations: { required: true }
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "macOS 15.2, M3 Pro, Python 3.12.7, ollama 0.5.4"
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output of the failing command, plus `/api/debug/trace/{id}` if it was an API call.
+      render: shell

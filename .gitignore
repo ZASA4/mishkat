@@ -1,0 +1,62 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# ---- Models, data, indexes (never in git) ----
+.models/
+data/
+!data/.gitkeep
+*.lance/
+*.onnx
+*.safetensors
+*.gguf
+*.bin
+
+# ---- Eval outputs that are regenerated ----
+evals/results/*.json
+!evals/results/baseline.json
+!evals/results/.gitkeep
+
+# ---- Node / frontend ----
+node_modules/
+web/dist/
+web/.vite/
+web/coverage/
+web/test-results/
+web/playwright-report/
+web/blob-report/
+.npm-cache/
+
+# ---- Secrets ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---- OS / editor ----
+.DS_Store
+**/.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ---- Misc ----
+*.log
+.tmp/
