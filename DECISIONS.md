@@ -125,3 +125,59 @@ show nothing. 71 chunks makes retrieval genuinely contested, the near-perfect la
 balance means the per-language breakdown compares like with like, and writing the
 Arabic lectures as original Arabic (rather than translations of the English ones) stops
 a cross-lingual model from scoring well by matching an English twin.
+
+### D-011 — Chunks are stored in LanceDB as a JSON payload, not exploded into columns
+**Phase:** P2
+**Chose:** The LanceDB table has five columns — `chunk_id`, `doc_id`, `language`,
+`payload` (the full `Chunk` as JSON) and `vector`. Everything else lives in the payload.
+**Rejected:** One column per field, the usual relational shape.
+**Why:** `Locator` is a discriminated union over four coordinate families and
+`heading_path` is a list; flattening them into columns means the storage schema and the
+domain model can drift apart silently, and a drifted schema loses provenance — the one
+thing this codebase promises never to lose. Round-tripping the whole model guarantees
+that what comes out equals what went in (asserted in `test_index.py`). The three columns
+that *do* exist are exactly the ones the product filters on, so nothing needed for a
+query is buried inside JSON.
+
+### D-012 — RRF over score normalisation
+**Phase:** P2
+**Chose:** Reciprocal Rank Fusion with k=60.
+**Rejected:** Min-max or z-score normalising BM25 and cosine scores into a weighted sum.
+**Why:** A BM25 score is unbounded and corpus-dependent; a cosine similarity is bounded
+and model-dependent. Any normalisation between them encodes an assumption about their
+distributions that is invalidated by the next corpus, and the weight then has to be
+re-tuned per deployment — for a tool people run on their own private notes, that is a
+tuning burden that will simply never be paid. RRF uses only ranks, so it has nothing to
+calibrate, and its 1/(k+rank) shape means a document must rank well under *more than
+one* retriever to win. See `docs/adr/0003`.
+
+### D-013 — `RetrievalMode` is a runtime parameter, not four pipelines
+**Phase:** P2
+**Chose:** One `HybridRetriever.search()` that takes `mode=dense|bm25|hybrid|hybrid+rerank`.
+**Rejected:** Separate retriever classes per ablation arm.
+**Why:** The ablation study is the project's headline result, and an ablation that
+compares four separate implementations measures the implementations. Sharing one code
+path means the only difference between the arms is the thing being ablated. It also
+means the ablation exercises the production code, so a regression in `hybrid+rerank`
+cannot hide behind a benchmark-only variant.
+
+### D-014 — fp16 cross-encoder on Metal, fp32 on CPU
+**Phase:** P2
+**Chose:** Load the reranker with `torch_dtype=float16` on MPS/CUDA; full precision on CPU.
+**Rejected:** fp32 everywhere; fp16 everywhere.
+**Why:** Measured on this M3 Pro over 24 query-passage pairs at 512 tokens: fp16 1.23 s
+vs fp32 1.52 s, with scores identical to three decimal places. Reranking is by far the
+most expensive stage (p50 1043 ms of a ~1090 ms request), so ~25% off it is the single
+largest latency win available. fp16 is *not* requested on CPU, where PyTorch has no
+half-precision kernels and it is slower rather than faster.
+
+### D-015 — Lazily resolving `sys.stderr` in the log factory
+**Phase:** P2
+**Chose:** A `_LateBoundStderr` proxy that looks up `sys.stderr` at write time.
+**Rejected:** `PrintLoggerFactory(file=sys.stderr)`, which is what the structlog docs show.
+**Why:** Found by a failing test, not by inspection. Binding the stream once means any
+later replacement of `sys.stderr` — pytest capture, a redirected CLI, a rotating
+supervisor — leaves structlog writing to a closed file and raising
+`ValueError: I/O operation on closed file` from inside a log call, i.e. logging takes
+down the thing it was supposed to be observing. The proxy costs one attribute lookup per
+line. A regression test replaces and closes stderr mid-test.

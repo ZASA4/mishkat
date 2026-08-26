@@ -180,3 +180,76 @@ def fixture_plain_text(tmp_path: Path) -> Path:
     paragraphs = [f"Paragraph number {index} about optimisation." for index in range(1, 16)]
     path.write_text("\n\n".join(paragraphs), encoding="utf-8")
     return path
+
+
+@pytest.fixture(scope="session")
+def mini_corpus(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A small bilingual corpus with known, distinguishable content.
+
+    Each document owns a distinctive term so a test can assert *which* document a
+    query should retrieve, in either language.
+    """
+    root = tmp_path_factory.mktemp("mini_corpus")
+    documents = {
+        "attention.md": (
+            "# Scaled Dot-Product Attention\n\n"
+            "Attention computes the softmax of Q times K transpose divided by the square "
+            "root of d_k, and multiplies the result by V. Without that division the dot "
+            "products grow with dimension and the softmax saturates.\n\n"
+            "## Multi-head attention\n\n"
+            "The base transformer uses eight heads with d_model of 512, giving 64 "
+            "dimensions per head. Different heads learn different relations.\n"
+        ),
+        "optimisation.md": (
+            "# Gradient Descent\n\n"
+            "Gradient descent updates parameters against the gradient. The learning rate "
+            "alpha is the most important hyperparameter.\n\n"
+            "## Adam\n\n"
+            "Adam keeps a first-moment estimate with decay beta-1 of 0.9 and a "
+            "second-moment estimate with decay beta-2 of 0.999, and divides the step by "
+            "the square root of the second moment plus epsilon, which is 1e-8.\n"
+        ),
+        "arabic_attention.md": (
+            "# الانتباه الذاتي\n\n"
+            "يحسب الانتباه بالجداء القياسي المقيس دالة سوفت-ماكس لحاصل ضرب مصفوفة "
+            "الاستعلامات في منقول مصفوفة المفاتيح مقسوما على الجذر التربيعي لبعد المفتاح.\n\n"
+            "## الرؤوس المتعددة\n\n"
+            "يستعمل النموذج الأساس ثمانية رؤوس مع بعد نموذج قدره 512 أي 64 بعدا لكل رأس.\n"
+        ),
+        "arabic_clustering.md": (
+            "# التجميع\n\n"
+            "تقسم خوارزمية المتوسطات-ك البيانات إلى ك عنقودا بتكرار خطوتي الإسناد وتحديث "
+            "المراكز، وهي مضمونة التقارب إلى نهاية صغرى محلية.\n\n"
+            "## معامل الظل\n\n"
+            "يقيس معامل الظل جودة التجميع وتقع قيمته بين سالب واحد وواحد.\n"
+        ),
+    }
+    for name, body in documents.items():
+        (root / name).write_text(body, encoding="utf-8")
+    return root
+
+
+@pytest.fixture(scope="session")
+def indexed(tmp_path_factory: pytest.TempPathFactory, mini_corpus: Path) -> Settings:
+    """Settings pointing at a fully built index over ``mini_corpus``.
+
+    Built once per session with the deterministic hashing embedder, so no test ever
+    downloads a model and every test sees the same ranking.
+    """
+    from mishkat.index.builder import IndexBuilder
+
+    data_dir = tmp_path_factory.mktemp("indexed")
+    cfg = Settings(
+        _env_file=None,
+        data_dir=data_dir / "data",
+        models_dir=data_dir / "models",
+        corpus_dir=mini_corpus,
+        embedding_model="hash-test",
+        rerank_enabled=False,
+        llm_provider="echo-test",
+        chunk_target_tokens=128,
+        chunk_min_tokens=16,
+    )
+    cfg.ensure_dirs()
+    IndexBuilder(cfg).build(mini_corpus)
+    return cfg

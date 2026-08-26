@@ -7,6 +7,7 @@ it is what makes the pipeline testable, scriptable and debuggable without a brow
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -17,8 +18,13 @@ from rich.table import Table
 from mishkat import __version__
 from mishkat.chunking import chunk_document
 from mishkat.config import get_settings
+from mishkat.index.builder import IndexBuilder, index_is_stale, load_manifest
+from mishkat.index.lexical import BM25Index
+from mishkat.index.vectorstore import LanceVectorStore
 from mishkat.ingest.registry import ParserRegistry
-from mishkat.observability import configure_logging
+from mishkat.observability import bind_trace, configure_logging
+from mishkat.probes import PROBES
+from mishkat.retrieval.hybrid import HybridRetriever, RetrievalMode
 
 app = typer.Typer(
     name="mishkat",
@@ -27,7 +33,11 @@ app = typer.Typer(
     add_completion=False,
 )
 ingest_app = typer.Typer(help="Parse course material and inspect what comes out.")
+index_app = typer.Typer(help="Build and inspect the hybrid index.")
+retrieve_app = typer.Typer(help="Query the index and inspect the ranking.")
 app.add_typer(ingest_app, name="ingest")
+app.add_typer(index_app, name="index")
+app.add_typer(retrieve_app, name="retrieve")
 
 console = Console()
 
@@ -122,6 +132,211 @@ def ingest_run(
                 console.print(chunk.text)
 
     if failures:
+        raise typer.Exit(code=1)
+
+
+# --------------------------------------------------------------------------- index
+
+
+@index_app.command("build")
+def index_build(
+    corpus: Annotated[Path, typer.Option("--corpus", help="Directory to index.")] = Path(
+        "sample_docs"
+    ),
+) -> None:
+    """Ingest, chunk, embed and persist the hybrid index."""
+    settings = get_settings()
+    builder = IndexBuilder(settings)
+
+    with bind_trace("index.build", corpus=str(corpus)) as trace:
+        manifest = builder.build(corpus, trace=trace)
+
+    table = Table(title="Index built", show_lines=False)
+    table.add_column("stage")
+    table.add_column("seconds", justify="right")
+    for name, seconds in manifest.stage_seconds.items():
+        table.add_row(name, f"{seconds:.2f}")
+    table.add_row("[bold]total[/bold]", f"[bold]{manifest.build_seconds:.2f}[/bold]")
+    console.print(table)
+
+    console.print(
+        f"[green]{manifest.chunk_count} chunks[/green] from "
+        f"[green]{manifest.document_count} documents[/green] · "
+        f"model [cyan]{manifest.embedding_model}[/cyan] "
+        f"({manifest.embedding_dimension}d) · "
+        f"languages {manifest.language_counts}"
+    )
+    for failure in manifest.failures:
+        console.print(f"[red]failed[/red] {failure}")
+
+
+@index_app.command("stats")
+def index_stats() -> None:
+    """Report what is currently indexed."""
+    settings = get_settings()
+    manifest = load_manifest(settings)
+    if manifest is None:
+        console.print("[red]No index found. Run `mishkat index build`.[/red]")
+        raise typer.Exit(code=1)
+
+    console.print(
+        f"[bold]{manifest.chunk_count}[/bold] chunks · "
+        f"[bold]{manifest.document_count}[/bold] documents · "
+        f"built {manifest.built_at:%Y-%m-%d %H:%M} UTC in {manifest.build_seconds:.1f}s\n"
+        f"embedding: [cyan]{manifest.embedding_model}[/cyan] "
+        f"({manifest.embedding_dimension}d) · "
+        f"chunks ~{manifest.chunk_target_tokens} tokens, "
+        f"{manifest.chunk_overlap_ratio:.0%} overlap"
+    )
+
+    table = Table(show_lines=False)
+    for column in ("document", "kind", "lang", "units", "chunks"):
+        table.add_column(column, justify="right" if column in {"units", "chunks"} else "left")
+    for document in manifest.documents:
+        table.add_row(
+            Path(document.source_path).name,
+            document.source_kind + (" +ocr" if document.used_ocr else ""),
+            document.language,
+            str(document.units),
+            str(document.chunks),
+        )
+    console.print(table)
+
+    lexical = BM25Index(settings.lexical_dir)
+    if lexical.exists:
+        stats = lexical.score_distribution()
+        console.print(
+            f"BM25: {int(stats['documents'])} documents, "
+            f"{int(stats.get('vocabulary', 0))} distinct terms"
+        )
+
+
+@index_app.command("clear")
+def index_clear() -> None:
+    """Delete the index from disk."""
+    settings = get_settings()
+    LanceVectorStore(settings.lance_dir, dimension=1).drop()
+    BM25Index(settings.lexical_dir).drop()
+    settings.manifest_path.unlink(missing_ok=True)
+    console.print(f"[yellow]index cleared from {settings.index_dir}[/yellow]")
+
+
+# ------------------------------------------------------------------------ retrieve
+
+
+def _mode_option(mode: str) -> RetrievalMode:
+    try:
+        return RetrievalMode(mode)
+    except ValueError as exc:
+        valid = ", ".join(item.value for item in RetrievalMode)
+        raise typer.BadParameter(f"unknown mode {mode!r}; expected one of: {valid}") from exc
+
+
+def _print_hits(query: str, hits: list, elapsed_ms: float) -> None:  # type: ignore[type-arg]
+    console.rule(f"[bold]{query}[/bold]")
+    if not hits:
+        console.print("[yellow]no results[/yellow]")
+        return
+    table = Table(show_lines=False, box=None, pad_edge=False)
+    for column, justify in (
+        ("#", "right"),
+        ("score", "right"),
+        ("dense", "right"),
+        ("bm25", "right"),
+        ("source", "left"),
+        ("where", "left"),
+        ("passage", "left"),
+    ):
+        table.add_column(column, justify=justify)  # type: ignore[arg-type]
+    for hit in hits:
+        table.add_row(
+            str(hit.rank),
+            f"{hit.score:.4f}",
+            str(hit.dense_rank or "—"),
+            str(hit.lexical_rank or "—"),
+            Path(hit.chunk.source_path).name[:26],
+            hit.chunk.locator.label,
+            hit.chunk.text[:64].replace("\n", " "),
+        )
+    console.print(table)
+    console.print(f"[dim]{elapsed_ms:.0f} ms[/dim]")
+
+
+@retrieve_app.command("query")
+def retrieve_query(
+    query: Annotated[str, typer.Argument(help="What to search for.")],
+    top_k: Annotated[int, typer.Option("--top-k", "-k")] = 5,
+    mode: Annotated[
+        str, typer.Option("--mode", help="dense | bm25 | hybrid | hybrid+rerank")
+    ] = "hybrid+rerank",
+    language: Annotated[str, typer.Option("--language", help="Filter: ar or en.")] = "",
+) -> None:
+    """Run one query against the index and show the ranking."""
+    settings = get_settings()
+    retriever = HybridRetriever(settings)
+
+    reason = index_is_stale(retriever.embedder, settings)
+    if reason:
+        console.print(f"[red]{reason}[/red]")
+        raise typer.Exit(code=1)
+
+    hits, elapsed = retriever.timed_search(
+        query, top_k=top_k, mode=_mode_option(mode), language=language or None
+    )
+    _print_hits(query, hits, elapsed)
+
+
+@retrieve_app.command("probe")
+def retrieve_probe(
+    top_k: Annotated[int, typer.Option("--top-k", "-k")] = 5,
+    mode: Annotated[str, typer.Option("--mode")] = "hybrid+rerank",
+) -> None:
+    """Run the built-in Arabic and English probe queries and check the top hit."""
+    settings = get_settings()
+    retriever = HybridRetriever(settings)
+
+    reason = index_is_stale(retriever.embedder, settings)
+    if reason:
+        console.print(f"[red]{reason}[/red]")
+        raise typer.Exit(code=1)
+
+    selected = _mode_option(mode)
+
+    # Warm the models before timing. The first query pays for lazy weight loading and
+    # Metal kernel compilation — reporting that as latency would be dishonest in both
+    # directions: it flatters nothing and it hides the steady-state number.
+    warmup_started = time.perf_counter()
+    retriever.search(PROBES[0].query, top_k=top_k, mode=selected)
+    warmup_ms = (time.perf_counter() - warmup_started) * 1000.0
+
+    timings: list[float] = []
+    hits_at_1 = 0
+    hits_at_k = 0
+
+    for probe in PROBES:
+        hits, elapsed = retriever.timed_search(probe.query, top_k=top_k, mode=selected)
+        timings.append(elapsed)
+        paths = [Path(hit.chunk.source_path).name for hit in hits]
+        if paths and probe.expect_in_path in paths[0]:
+            hits_at_1 += 1
+        if any(probe.expect_in_path in path for path in paths):
+            hits_at_k += 1
+        _print_hits(f"[{probe.language}] {probe.query}", hits, elapsed)
+        console.print(f"[dim]expected source: *{probe.expect_in_path}*[/dim]")
+
+    timings.sort()
+    p50 = timings[len(timings) // 2]
+    p95 = timings[min(int(len(timings) * 0.95), len(timings) - 1)]
+    console.rule("[bold]summary[/bold]")
+    console.print(
+        f"mode [cyan]{selected.value}[/cyan] · "
+        f"top-1 correct source: [bold]{hits_at_1}/{len(PROBES)}[/bold] · "
+        f"top-{top_k} correct source: [bold]{hits_at_k}/{len(PROBES)}[/bold]\n"
+        f"warm latency p50 [bold]{p50:.0f} ms[/bold] · "
+        f"p95 [bold]{p95:.0f} ms[/bold] · "
+        f"cold start (first query, model load included) {warmup_ms:.0f} ms"
+    )
+    if hits_at_k < len(PROBES):
         raise typer.Exit(code=1)
 
 

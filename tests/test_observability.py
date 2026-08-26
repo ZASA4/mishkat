@@ -74,3 +74,26 @@ def test_logger_is_usable_in_json_mode(capsys: pytest.CaptureFixture[str]) -> No
     assert '"event": "hello"' in err
     assert '"answer": 42' in err
     configure_logging(level="INFO", json_output=False)
+
+
+def test_logging_survives_a_replaced_stderr(capsys: pytest.CaptureFixture[str]) -> None:
+    """structlog must resolve sys.stderr lazily, or pytest capture breaks logging."""
+    import io
+    import sys
+
+    configure_logging(level="INFO", json_output=True)
+    get_logger("test").info("before")
+
+    original = sys.stderr
+    replacement = io.StringIO()
+    sys.stderr = replacement
+    try:
+        get_logger("test").info("after")
+        assert '"event": "after"' in replacement.getvalue()
+    finally:
+        sys.stderr = original
+
+    replacement.close()
+    get_logger("test").info("still_working")
+    assert '"event": "still_working"' in capsys.readouterr().err
+    configure_logging(level="INFO", json_output=False)

@@ -50,7 +50,11 @@ class Settings(BaseSettings):
     rerank_enabled: bool = True
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
     rerank_batch_size: int = Field(default=8, ge=1, le=128)
-    rerank_candidates: int = Field(default=30, ge=1, le=200)
+    rerank_candidates: int = Field(default=20, ge=1, le=200)
+    #: Cross-encoder input length. Chunks run to ~350 tokens and queries to ~30, so
+    #: 512 covers the pair with room to spare; the model's 8192 default would quadruple
+    #: the attention cost for padding.
+    rerank_max_length: int = Field(default=512, ge=128, le=8192)
 
     # ------------------------------------------------------------- retrieval
     retrieval_top_k: int = Field(default=10, ge=1, le=100)

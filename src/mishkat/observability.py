@@ -9,6 +9,7 @@ the active trace, which is kept in a bounded in-memory ring buffer and exposed a
 from __future__ import annotations
 
 import contextvars
+import io
 import logging
 import sys
 import time
@@ -18,7 +19,10 @@ from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from threading import Lock
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from typing import TextIO
 
 import structlog
 
@@ -163,7 +167,35 @@ def _add_trace_id(
     return event_dict
 
 
+class _LateBoundStderr(io.TextIOBase):
+    """A file-like proxy that resolves ``sys.stderr`` at write time.
+
+    Binding the stream once at configuration time looks harmless and is not: anything
+    that replaces ``sys.stderr`` afterwards — pytest's capture, a CLI that redirects
+    output, a supervisor that rotates the log — leaves structlog writing to a closed
+    file and raising ``ValueError: I/O operation on closed file`` from inside a log
+    call. Resolving late costs one attribute lookup per line.
+    """
+
+    def write(self, message: str, /) -> int:
+        return sys.stderr.write(message)
+
+    def flush(self) -> None:
+        sys.stderr.flush()
+
+    def isatty(self) -> bool:
+        return _stderr_is_a_tty()
+
+
 _CONFIGURED = False
+
+
+def _stderr_is_a_tty() -> bool:
+    """Whether colour output is appropriate, tolerating a detached stream."""
+    try:
+        return bool(sys.stderr.isatty())
+    except (ValueError, AttributeError):
+        return False
 
 
 def configure_logging(level: str = "INFO", json_output: bool = False) -> None:
@@ -184,7 +216,7 @@ def configure_logging(level: str = "INFO", json_output: bool = False) -> None:
     tail: list[structlog.typing.Processor] = (
         [structlog.processors.format_exc_info, structlog.processors.JSONRenderer()]
         if json_output
-        else [structlog.dev.ConsoleRenderer(colors=sys.stderr.isatty())]
+        else [structlog.dev.ConsoleRenderer(colors=_stderr_is_a_tty())]
     )
 
     structlog.configure(
@@ -199,7 +231,7 @@ def configure_logging(level: str = "INFO", json_output: bool = False) -> None:
         wrapper_class=structlog.make_filtering_bound_logger(
             getattr(logging, level.upper(), logging.INFO)
         ),
-        logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
+        logger_factory=structlog.PrintLoggerFactory(file=cast("TextIO", _LateBoundStderr())),
         cache_logger_on_first_use=True,
     )
     _CONFIGURED = True
