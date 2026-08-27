@@ -15,6 +15,7 @@ import pytest
 from mishkat.arabic import contains_arabic, has_presentation_forms, normalize_for_index
 from mishkat.chunking import chunk_document
 from mishkat.config import Settings
+from mishkat.ingest.ocr import tesseract_available
 from mishkat.ingest.registry import ParserRegistry
 from mishkat.schemas import Language, LocatorKind, ParsedDocument
 
@@ -27,9 +28,20 @@ def corpus_files() -> list[Path]:
     return sorted(path for path in CORPUS.glob("*") if path.suffix.lower() in DOCUMENT_SUFFIXES)
 
 
-pytestmark = pytest.mark.skipif(
-    not corpus_files(), reason="sample_docs/ is empty — run `make sample-docs`"
-)
+# The corpus deliberately contains a scanned, text-layer-free Arabic PDF, so parsing all
+# of it *requires* an OCR engine. Without one the whole module is skipped with a reason
+# rather than erroring: `make test` must stay green for a contributor who has not
+# installed Tesseract. CI installs it (see .github/workflows/ci.yml), so the OCR path is
+# still genuinely exercised on every push.
+pytestmark = [
+    pytest.mark.skipif(not corpus_files(), reason="sample_docs/ is empty — run `make sample-docs`"),
+    pytest.mark.skipif(
+        not tesseract_available(),
+        reason="Tesseract is not installed; the corpus contains a scanned PDF that "
+        "cannot be parsed without it. Install tesseract-ocr with the ara and eng "
+        "language packs to run these.",
+    ),
+]
 
 
 @pytest.fixture(scope="module")

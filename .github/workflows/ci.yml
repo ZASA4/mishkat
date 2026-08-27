@@ -28,6 +28,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The sample corpus contains a scanned, text-layer-free Arabic PDF on purpose.
+      # Without Tesseract the OCR path — a headline capability — would be skipped here
+      # and only ever verified on one laptop, which is the kind of unverified claim this
+      # project exists to avoid. The install costs a few seconds.
+      - name: Install Tesseract with the Arabic and English language packs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng
+          tesseract --version
+          tesseract --list-langs
+
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
@@ -106,6 +118,14 @@ jobs:
     needs: [python]
     steps:
       - uses: actions/checkout@v4
+
+      # Building the index parses the scanned Arabic PDF, so this job needs OCR too.
+      - name: Install Tesseract with the Arabic and English language packs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng
+
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true

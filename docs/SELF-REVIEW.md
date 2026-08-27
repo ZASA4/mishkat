@@ -55,19 +55,41 @@ download models, and CI on `ubuntu-latest` would have paid for it on every run.
 **Fix.** The test now rewrites the manifest's `embedding_model` field instead, which
 exercises the same code path with no network.
 
-### 4 · Peak memory was reported as 188 MB — **fixed in P4**
+### 4 · I published a test count I had inferred rather than read — **fixed**
+
+**Found by:** reconciling a figure after the release, when the suite reported 587 and
+several documents said 591.
+
+No tests were lost. The suite has always had 587. I had read "579 passed" at the end of
+P6, added twelve new API tests in P7, and written **591** into `PLAN.md`, `STATE.md`,
+`CHANGELOG.md`, two commit messages and the `v1.0.0` tag annotation — without running the
+suite and reading the number. Eight of the twelve were parametrised into fewer cases than
+I assumed.
+
+The size of the error is trivial. The kind of error is not: this project's entire claim
+is that its numbers are measured rather than asserted, and I asserted one. It is the same
+mistake as a drifting README benchmark table, which is why
+`scripts/check_benchmarks.py` exists — that guard covers the *evaluation* figures and
+never covered the test count.
+
+**Fix.** Corrected to 587 (and coverage to the measured 86.34%) in every mutable
+document. The two commit messages and the tag annotation still say 591; commit messages
+are immutable history and the tag is left for the repository owner to decide on, since
+re-pointing a published tag rewrites something others may already have fetched.
+
+### 5 · Peak memory was reported as 188 MB — **fixed in P4**
 
 For a process holding BGE-M3 and a 568M cross-encoder. Not a small number: a wrong one.
 On Apple Silicon the weights live in unified memory and never enter process RSS. Now
 reported as process + accelerator (4,984 MB), which is what makes the 12 GB guardrail
 checkable. See D-027.
 
-### 5 · The evaluation ran silently for 22 minutes — **fixed in P4**
+### 6 · The evaluation ran silently for 22 minutes — **fixed in P4**
 
 Indistinguishable from a hang, and I spent that time diagnosing one that was not
 happening. Both phases now log position, rate and ETA every ten items. See D-029.
 
-### 6 · CLI markup leaked into study output — **fixed in P5**
+### 7 · CLI markup leaked into study output — **fixed in P5**
 
 `markup=False` disables Rich markup for the *whole* string, so styled labels printed
 literally as `[cyan]Q[/cyan] What does …`. Found by running the study commands against
@@ -147,6 +169,9 @@ Recorded because a review that only lists problems is not a review.
 - No `dangerouslySetInnerHTML` anywhere in the frontend; model output is rendered as text
   and a test asserts `<script>` stays visible characters.
 - No file over 600 lines.
+- No number in the README, the CHANGELOG or the LinkedIn drafts that is not derivable
+  from a committed JSON file — checked programmatically, twice, after finding the test
+  count above.
 - Path traversal, symlink escape, disallowed extensions and oversized bodies are all
   blocked, each with a test.
 - The README's benchmark tables are machine-checked against the committed JSON on every

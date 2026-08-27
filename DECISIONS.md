@@ -444,3 +444,44 @@ inventing a number — it is quoting a real one from an earlier run after the da
 moved. The drafts also lead with the weakest metric (citation precision 0.688) rather
 than omitting it, for the same reason the README does: a portfolio post that only lists
 strengths is advertising, and any reader who opens the repo finds the number anyway.
+
+### D-037 — CI installs Tesseract rather than skipping the OCR path
+**Phase:** post-release
+**Chose:** `apt-get install tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng` in both
+the `python` and `eval-smoke` jobs, plus a `skipif` so the corpus-integration module
+degrades cleanly for a contributor who has not installed it.
+**Rejected:** Skipping the OCR-dependent tests in CI, which is the one-line fix.
+**Why:** The first CI run failed because the sample corpus deliberately contains a
+scanned, text-layer-free Arabic PDF, and `ubuntu-latest` has no Tesseract — so every test
+in `test_corpus_integration.py` errored on `EmptyDocumentError`. Skipping them would have
+made CI green while leaving OCR of Arabic — a headline capability — verified on exactly
+one laptop. That is the shape of unverified claim this project exists to avoid. The
+install costs a few seconds per run. The `skipif` is for humans, not CI: `CONTRIBUTING.md`
+promises `make test` works, and it now does either way (587 passed with Tesseract,
+576 passed + 11 skipped without).
+
+### D-038 — A capability probe must never raise
+**Phase:** post-release
+**Chose:** `tesseract_available()` catches `subprocess.SubprocessError` alongside
+`TesseractNotFoundError` and `OSError`.
+**Rejected:** Leaving the narrower except, since `ubuntu-latest` has no Tesseract at all
+and would not have hit this path.
+**Why:** Found by simulating a *broken* Tesseract rather than an absent one — a binary on
+PATH that exits non-zero, which is what a partial install or a missing shared library
+looks like. `pytesseract` raises `CalledProcessError`, which is a `SubprocessError` and
+not an `OSError`, so it escaped the handler and crashed the parse. A function whose entire
+job is answering "is this dependency usable?" defeats itself by raising, and it broke the
+invariant that a missing optional dependency degrades the product rather than stopping it.
+
+### D-039 — Correcting a published number, and not force-updating a published tag
+**Phase:** post-release
+**Chose:** Corrected the test count from 591 to the measured 587 in every mutable
+document; left the two commit messages and the `v1.0.0` tag annotation alone.
+**Rejected:** Re-pointing the tag so every artefact agrees.
+**Why:** The 591 was inferred (579 at the end of P6, plus twelve tests I assumed the new
+API cases would produce) rather than read off a run. No tests were lost — the suite has
+always had 587. The error is trivial in size and exactly the wrong kind for this project,
+so it is recorded in `docs/SELF-REVIEW.md` as a finding rather than quietly patched.
+The tag is left as-is because re-pointing a published ref rewrites something others may
+already have fetched, and that is the repository owner's call, not a decision to take
+unilaterally while tidying.

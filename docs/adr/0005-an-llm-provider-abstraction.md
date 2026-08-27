@@ -41,7 +41,7 @@ construct any provider uniformly.
 ## Consequences
 
 **Good.** Every implementation here is used by something: Ollama by the product,
-`echo-test` by 400 tests and by CI, `openai` documented for users with better hardware,
+`echo-test` by the whole Python suite and by CI, `openai` documented for users with better hardware,
 `anthropic` for a stronger eval judge. No call site names a provider, so switching is an
 environment variable.
 

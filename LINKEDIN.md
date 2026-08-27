@@ -91,7 +91,7 @@ carousel.
 > and hallucinates in production.
 >
 > Stack: Python 3.12, FastAPI, LanceDB, BGE-M3 + bge-reranker-v2-m3 on Metal, bm25s,
-> Ollama, faster-whisper, Tesseract, React 18 + TypeScript. mypy strict, 591 tests, and
+> Ollama, faster-whisper, Tesseract, React 18 + TypeScript. mypy strict, 587 tests, and
 > a CI gate that fails the build if nDCG@10 drops more than 3%.
 >
 > #RAG #MachineLearning #InformationRetrieval #ArabicNLP #Python #MLOps

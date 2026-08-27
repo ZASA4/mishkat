@@ -9,6 +9,7 @@ frontend and an Arabic scan can be cited as precisely as a born-digital PDF.
 from __future__ import annotations
 
 import shutil
+import subprocess
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -54,12 +55,21 @@ class OCRLine:
 
 @lru_cache(maxsize=1)
 def tesseract_available() -> bool:
-    """True if the tesseract binary can be found and reports a version."""
+    """True if the tesseract binary can be found *and* runs.
+
+    `CalledProcessError` has to be caught alongside the obvious ones. It is what
+    `pytesseract` raises when the binary exists on PATH but exits non-zero — a broken
+    install, a missing shared library, a wrapper script that fails — and it is a
+    `SubprocessError`, not an `OSError`, so the narrower except let it escape. A
+    capability probe that raises instead of returning False defeats its own purpose and
+    breaks the invariant that a missing optional dependency degrades the product rather
+    than stopping it.
+    """
     if shutil.which("tesseract") is None:
         return False
     try:
         pytesseract.get_tesseract_version()
-    except (pytesseract.TesseractNotFoundError, OSError) as exc:
+    except (pytesseract.TesseractNotFoundError, OSError, subprocess.SubprocessError) as exc:
         log.warning("ocr.unavailable", error=str(exc))
         return False
     return True
@@ -72,7 +82,7 @@ def available_languages() -> frozenset[str]:
         return frozenset()
     try:
         return frozenset(pytesseract.get_languages(config=""))
-    except (pytesseract.TesseractError, OSError) as exc:
+    except (pytesseract.TesseractError, OSError, subprocess.SubprocessError) as exc:
         log.warning("ocr.languages_unavailable", error=str(exc))
         return frozenset()
 

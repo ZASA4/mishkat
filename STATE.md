@@ -8,7 +8,7 @@
 
 **Verified at release:**
 ruff + no-stubs + benchmark-drift + eslint clean · mypy strict clean (66 files) ·
-tsc -b clean · **591 Python tests, 86.33% coverage** · **28 vitest** ·
+tsc -b clean · **587 Python tests, 86.34% coverage** · **28 vitest** ·
 **14 Playwright** · fresh clone works end to end
 
 ---
