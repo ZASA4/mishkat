@@ -411,3 +411,36 @@ so deferring it takes the initial bundle to 257 kB (80.8 kB gzipped) at the cost
 - `vite preview` binds `localhost`, which resolves to `::1` first, while Playwright polls
   `127.0.0.1` — a 180-second timeout with a server visibly running in the log. Fixed with
   `--host 127.0.0.1`.
+
+### D-034 — The API checks index staleness, not just index existence
+**Phase:** P7
+**Chose:** `AppState.index_status()` calls `index_is_stale()` and every route that needs
+the index returns 503 with both model names and `make reindex`.
+**Rejected:** Leaving the check in the CLI only, which is where it was.
+**Why:** Found by calling `/api/study/*` over HTTP for the first time. An index built by
+a different embedding model reached LanceDB and died on
+`RuntimeError: lance error: Invalid user input` — a 500 with a traceback and no hint at
+the fix. That is the worst possible bug for this codebase in particular: the entire claim
+is that a model/dimension mismatch is caught rather than answered with confident nonsense,
+and the API was the one surface where it was not. The check already existed; it was simply
+in the wrong layer.
+
+### D-035 — `CORPUS` is a real Makefile variable
+**Phase:** P7
+**Chose:** `CORPUS ?= sample_docs`, used by `make index` and `make dataset`.
+**Rejected:** Editing the README to remove the promise.
+**Why:** The README documented `make index CORPUS=~/my-course` while the Makefile
+hardcoded `--corpus sample_docs`, so the command silently indexed the sample corpus —
+wrong output, no error, which is the worst failure shape available. Between deleting a
+good promise and making it true, making it true costs one line.
+
+### D-036 — Every figure in LINKEDIN.md is checked against the committed results
+**Phase:** P8
+**Chose:** Wrote the drafts, then verified all ten quoted numbers programmatically
+against `evals/results/baseline.json` and `docs/benchmarks/ablation.json`.
+**Rejected:** Writing the numbers from memory of the eval output.
+**Why:** The brief said never to use placeholder numbers, and the failure mode is not
+inventing a number — it is quoting a real one from an earlier run after the data has
+moved. The drafts also lead with the weakest metric (citation precision 0.688) rather
+than omitting it, for the same reason the README does: a portfolio post that only lists
+strengths is advertising, and any reader who opens the repo finds the number anyway.
