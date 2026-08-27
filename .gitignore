@@ -40,8 +40,6 @@ node_modules/
 web/dist/
 web/.vite/
 web/coverage/
-web/test-results/
-web/playwright-report/
 web/blob-report/
 .npm-cache/
 
@@ -63,3 +61,11 @@ Thumbs.db
 # ---- Misc ----
 *.log
 .tmp/
+
+# ---- Playwright ----
+web/playwright-report/
+web/test-results/
+web/.playwright/
+
+# ---- TypeScript incremental build state ----
+*.tsbuildinfo

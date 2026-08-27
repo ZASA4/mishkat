@@ -363,3 +363,51 @@ happening. A long-running local job that cannot be watched will eventually be ki
 someone who assumes it is stuck. The log now reads
 `done=20 of=50 percent=40% per_item_s=15.16 eta_s=455`, which answers the only question
 anyone actually has.
+
+### D-030 — The Metrics page imports the committed evaluation JSON directly
+**Phase:** P6
+**Chose:** `web/src/lib/eval-data.ts` imports `evals/results/baseline.json` and
+`docs/benchmarks/ablation.json` through Vite aliases that reach outside `web/`.
+**Rejected:** Copying the numbers into the frontend, or serving them from a new API
+endpoint.
+**Why:** The page's claim is "these are the committed evaluation results". A copy can
+drift and would need its own guard; an API endpoint would make the page unable to render
+without a running backend, which is wrong for a page whose whole content is static
+committed data. Importing the file makes drift impossible by construction — the same
+guarantee `check_benchmarks.py` gives the README, obtained here for free.
+
+### D-031 — The e2e suite drives a mocked API, not the real backend
+**Phase:** P6
+**Chose:** Playwright intercepts `/api/*` and replays a fixed SSE stream.
+**Rejected:** Running the real FastAPI server and Ollama in the e2e suite.
+**Why:** The real backend needs a 4.7 GB model and ~10 s per answer, which would make
+the suite too slow for every commit and — worse — non-deterministic, failing whenever the
+model phrased something differently. What these tests own is the *frontend*: SSE frame
+parsing across chunk boundaries, citation chips, the source panel, the RTL flip, theme
+persistence. A scripted stream exercises all of that deterministically. The real endpoint
+has its own coverage in the 579-test Python suite.
+
+### D-032 — The PDF viewer is loaded lazily
+**Phase:** P6
+**Chose:** `React.lazy` around `SourceViewer`, which pulls in react-pdf and its worker.
+**Rejected:** A static import, which is simpler.
+**Why:** react-pdf and its worker are the single largest thing in the bundle; a static
+import put the initial chunk at 633 kB and triggered Vite's size warning. The viewer is
+never on the critical path to a first answer — it opens only when a citation is clicked —
+so deferring it takes the initial bundle to 257 kB (80.8 kB gzipped) at the cost of one
+`Suspense` boundary.
+
+### D-033 — Three real toolchain traps, recorded so they are not re-debugged
+**Phase:** P6
+**Chose:** Fixes, each with an explanatory comment at the site.
+**Why:** Each cost real time and none produced an error message that named its cause.
+- `vitest.config.ts` must not import `@vitejs/plugin-react`: vitest ships a nested copy
+  of vite, so the two `Plugin` types are structurally identical and nominally different,
+  and `tsc -b` fails with a twenty-line mismatch. The plugin is unnecessary — esbuild
+  transforms JSX from `"jsx": "react-jsx"`.
+- Playwright's `webServer` does not inherit the shell's `NPM_CONFIG_CACHE`, which this
+  machine requires; the resulting failure is the useless `webServer was not able to
+  start. Exit code: 2`.
+- `vite preview` binds `localhost`, which resolves to `::1` first, while Playwright polls
+  `127.0.0.1` — a 180-second timeout with a server visibly running in the log. Fixed with
+  `--host 127.0.0.1`.

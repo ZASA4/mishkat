@@ -15,8 +15,10 @@ account, no upload.
 
 ---
 
+![Mishkat answering a question with a citation open](docs/screenshots/01-chat-citation.png)
+
 > **Demo recording.** `scripts/record_demo.md` is a 45-second click-by-click script,
-> including what to say. Record it once and drop the GIF here.
+> including what to say. Record it once and drop the GIF above this line.
 
 ## The problem
 
@@ -202,6 +204,26 @@ made while building it is logged in [`DECISIONS.md`](DECISIONS.md).
 | DOCX | section heading | A `.docx` has no pages; inventing one would be a lie |
 | Markdown / text | section heading | ATX + Setext, code fences skipped |
 | Audio (mp3/m4a/wav) | `04:07` | faster-whisper, per-segment timestamps |
+
+### The interface
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/02-chat-arabic-rtl.png" alt="The same interface in Arabic, laid out right to left"></td>
+<td width="50%"><img src="docs/screenshots/03-library.png" alt="The library, showing which documents were OCR'd"></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/04-metrics.png" alt="The metrics page, rendering the committed evaluation results"></td>
+</tr>
+</table>
+
+Chat with streaming answers and citation chips that open the source at the exact page,
+slide or timestamp; a library view showing what is indexed and which files were OCR'd; a
+flashcard reviewer with FSRS grading; a quiz view with per-question feedback; and a
+Metrics page that **imports the committed evaluation JSON directly**, so it cannot drift
+from the numbers in this README. Full RTL with an AR/EN toggle, dark mode, and keyboard
+shortcuts (`c` `l` `f` `q` `m` to navigate, `⌘K` to focus, `⌘↵` to send, `d` theme,
+`a` language).
 
 ### Study tools
 

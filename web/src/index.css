@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 99%;
+    --foreground: 213 34% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 213 34% 12%;
+    --primary: 173 60% 30%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 30% 95%;
+    --secondary-foreground: 213 34% 18%;
+    --muted: 210 30% 95%;
+    --muted-foreground: 213 12% 44%;
+    --accent: 173 45% 92%;
+    --accent-foreground: 173 60% 22%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 213 22% 88%;
+    --input: 213 22% 88%;
+    --ring: 173 60% 34%;
+    --radius: 0.6rem;
+  }
+
+  .dark {
+    --background: 213 32% 9%;
+    --foreground: 210 30% 95%;
+    --card: 213 30% 12%;
+    --card-foreground: 210 30% 95%;
+    --primary: 173 52% 46%;
+    --primary-foreground: 213 32% 8%;
+    --secondary: 213 26% 17%;
+    --secondary-foreground: 210 30% 92%;
+    --muted: 213 26% 17%;
+    --muted-foreground: 213 14% 62%;
+    --accent: 173 34% 20%;
+    --accent-foreground: 173 52% 80%;
+    --destructive: 0 62% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 213 22% 22%;
+    --input: 213 22% 22%;
+    --ring: 173 52% 46%;
+  }
+
+  * { @apply border-border; }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04';
+  }
+
+  /* Arabic gets its own face and a slightly larger size: at a shared font-size, Naskh
+     renders visually smaller than Latin, which makes a bilingual page look unbalanced.
+     The family is written out rather than @apply-ed — applying `font-arabic` inside a
+     rule that also matches `.font-arabic` is a circular dependency. */
+  [dir='rtl'] {
+    font-family: theme('fontFamily.arabic');
+    font-size: 1.04em;
+    line-height: 1.85;
+  }
+
+  :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
+}
+
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { @apply rounded-full bg-border; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+}
