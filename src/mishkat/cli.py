@@ -14,6 +14,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from mishkat import __version__
@@ -407,7 +408,7 @@ def ask_command(
                     f"    [dim]{Path(citation.source_path).name}"
                     f" · chars {citation.char_start}-{citation.char_end}[/dim]"
                 )
-                console.print(f"    {citation.quote[:220]}", markup=False, highlight=False)
+                console.print(f"    {escape(citation.quote[:220])}", highlight=False)
 
             stages = ", ".join(f"{item.stage} {item.duration_ms:.0f}ms" for item in trace.stages)
             console.print(f"\n[dim]{stages}[/dim]")
@@ -466,8 +467,8 @@ def study_flashcards(
 
     for index, card in enumerate(cards, start=1):
         console.rule(f"[bold]{index}/{len(cards)}[/bold]")
-        console.print(f"[cyan]Q[/cyan] {card.front}", markup=False, highlight=False)
-        console.print(f"[green]A[/green] {card.back}", markup=False, highlight=False)
+        console.print(f"[cyan]Q[/cyan] {escape(card.front)}", highlight=False)
+        console.print(f"[green]A[/green] {escape(card.back)}", highlight=False)
         console.print(f"[dim]{card.source_title} — {card.locator_label}[/dim]")
 
     console.print(f"\n[green]{len(cards)} cards[/green]")
@@ -511,7 +512,7 @@ def study_quiz(
         console.rule(f"[bold]Q{index}[/bold] ({question.kind})")
         console.print(question.prompt, markup=False, highlight=False)
         for choice in question.choices:
-            console.print(f"   {choice.key}. {choice.text}", markup=False, highlight=False)
+            console.print(f"   {choice.key}. {escape(choice.text)}", highlight=False)
         answer = question.correct_key or question.reference_answer
         console.print(f"[dim]answer: {answer}[/dim]", highlight=False)
         console.print(f"[dim]source: {question.source_title} — {question.locator_label}[/dim]")
