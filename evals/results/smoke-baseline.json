@@ -1,0 +1,127 @@
+{
+  "run_at": "2026-08-27T09:18:37.519516Z",
+  "dataset": "mishkat-course-qa",
+  "dataset_counts": {
+    "total": 129,
+    "answerable": 119,
+    "unanswerable": 10,
+    "ar": 66,
+    "en": 63,
+    "kind:factual": 78,
+    "kind:conceptual": 29,
+    "kind:numeric": 12,
+    "kind:unanswerable": 10
+  },
+  "dataset_mean_ambiguity": 1.05,
+  "mode": "hybrid",
+  "smoke": true,
+  "answer_sample_size": 0,
+  "retrieval": {
+    "queries": 119,
+    "recall": {
+      "@1": 0.7731,
+      "@3": 0.9328,
+      "@5": 0.9664,
+      "@10": 0.9916
+    },
+    "mrr": 0.8591,
+    "ndcg_at_10": 0.8921,
+    "misses": 1,
+    "latency_ms": {
+      "p50": 9.17,
+      "p95": 14.21,
+      "p99": 18.25,
+      "mean": 8.92
+    },
+    "by_language": {
+      "ar": {
+        "recall_at_1": 0.7869,
+        "recall_at_3": 0.9508,
+        "recall_at_5": 0.9508,
+        "recall_at_10": 0.9836,
+        "mrr": 0.8681,
+        "ndcg_at_10": 0.897,
+        "queries": 61.0
+      },
+      "en": {
+        "recall_at_1": 0.7586,
+        "recall_at_3": 0.9138,
+        "recall_at_5": 0.9828,
+        "recall_at_10": 1.0,
+        "mrr": 0.8497,
+        "ndcg_at_10": 0.8871,
+        "queries": 58.0
+      }
+    }
+  },
+  "answers": {
+    "answered": 0,
+    "groundedness": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0,
+    "keyword_recall": 0.0,
+    "derived_citation_share": 0.0,
+    "false_refusals": 0,
+    "false_refusal_rate": 0.0,
+    "unanswerable_total": 0,
+    "correct_refusals": 0,
+    "refusal_accuracy": 0.0,
+    "hallucinations": 0,
+    "latency_ms": {},
+    "tokens_per_second": 0.0,
+    "by_language": {}
+  },
+  "systems": {
+    "machine": {
+      "platform": "macOS-26.5.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "processor": "Apple M3 Pro",
+      "python": "3.12.14",
+      "cpu_count": 12,
+      "total_memory_gb": 18.0,
+      "device": "mps",
+      "torch": "2.13.0"
+    },
+    "peak_rss_mb": 335.1,
+    "peak_accelerator_mb": 0.5,
+    "peak_process_total_mb": 335.6,
+    "peak_system_memory_gb": 13.79,
+    "baseline_rss_mb": 163.1,
+    "index_build_seconds": 33.909,
+    "index_chunk_count": 71,
+    "embedding_model": "hash-test",
+    "llm_model": "",
+    "stage_latency_ms": {
+      "retrieve.dense": {
+        "p50": 2.69,
+        "p95": 3.52,
+        "p99": 3.76,
+        "mean": 2.83,
+        "calls": 119.0
+      },
+      "retrieve.fuse": {
+        "p50": 0.01,
+        "p95": 0.03,
+        "p99": 0.04,
+        "mean": 0.02,
+        "calls": 119.0
+      },
+      "retrieve.lexical": {
+        "p50": 0.55,
+        "p95": 0.71,
+        "p99": 1.02,
+        "mean": 0.65,
+        "calls": 119.0
+      },
+      "total": {
+        "p50": 9.18,
+        "p95": 14.24,
+        "p99": 18.27,
+        "mean": 8.94,
+        "calls": 119.0
+      }
+    },
+    "tokens_per_second": 0.0,
+    "wall_clock_seconds": 1.85
+  }
+}

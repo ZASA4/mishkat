@@ -273,5 +273,130 @@
     "question": "ما هي الأرقام التي يجب ذكرها مع أرقام الذاكرة والبنية التحتية؟",
     "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0004",
     "reason": "answer not entailed by the cited span (coverage 0.33)"
+  },
+  {
+    "question": "كيف يعمل الإسقاط العشوائي في الشبكات العصبية؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0005",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "ما هو الهدف من حفظ تنشيطات كل طبقة أثناء المرور الأمامي في الانتشار العكسي؟",
+    "chunk_id": "07_alshabakat_alasabiya-e29b1249563c986a:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "كيف يتم التعامل مع مشكلة الانفجار في الانتشار العكسي؟",
+    "chunk_id": "07_alshabakat_alasabiya-e29b1249563c986a:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.60)"
+  },
+  {
+    "question": "ما هو الحل المقترح لمشكلة التلاشي في الانتشار العكسي؟",
+    "chunk_id": "07_alshabakat_alasabiya-e29b1249563c986a:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هو الهدف الرئيسي من استخدام تحليل المكونات الرئيسية في تقليل الأبعاد؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.86)"
+  },
+  {
+    "question": "لماذا قد يفشل تحليل المكونات الرئيسية في معالجة البيانات ذات البنية المنحنية؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.71)"
+  },
+  {
+    "question": "ما هي المشكلة المحتملة في استخدام خوارزميتتي-سني ويوماب للتصوّر البصري؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هو النوع الأكثر خطورة من انحيازات البيانات؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هو الغرض من تقسيم البيانات إلى ثلاث مجموعات في التعلم الآلي؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "ما هو تعريف الانحياز في سياق تعلم الآلة؟",
+    "chunk_id": "06_muqaddima_fi_taallum_alaala-3299902bd97ecf91:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "ما الفائدة من استخدام عدة رؤوس انتباه بدلاً من واحدة؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.80)"
+  },
+  {
+    "question": "ما هو البعد الذي يقسم عليه كل رأس في هذا النظام؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هو العيب الرئيسي في استخدام الجداول المولدة بواسطة أدوات قديمة؟",
+    "chunk_id": "09_muaalajat_allugha_alarabiya-6331553832a9cbc8:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.60)"
+  },
+  {
+    "question": "ما هو حجم مصفوفة الانتباه؟",
+    "chunk_id": "11_saaat_maktabiya_alintibah_ar-0a4afcd4de33c2c7:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "ما هي الخطوتان الأساسيتان في خوارزمية المتوسّطات-ك؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما هو العيب الرئيسي للتجميع الهرمي؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما هي النقاط التي يمكن تصنيفها كضجيج بواسطة خوارزمية دي-بي-سكان؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.60)"
+  },
+  {
+    "question": "ما هو الشرط الذي يحوّل نظام التفسير الإسناد إلى أداة بحث يمكن مراجعتها؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "لماذا يجب عدم الاعتماد فقط على قياس الجودة لتقدير أداء النظام؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما المعلومات التي يجب ذكرها مع الأرقام المستخدمة في قياس أداء النظام؟",
+    "chunk_id": "17_taqyeem_alnamadhij_walistirjaa-3b03dee0dc131ead:0004",
+    "reason": "answer not entailed by the cited span (coverage 0.67)"
+  },
+  {
+    "question": "ما الفرق بين طول المسار في الشبكات التكرارية والانتباه الذاتي؟",
+    "chunk_id": "11_saaat_maktabiya_alintibah_ar-0a4afcd4de33c2c7:0000",
+    "reason": "answer not entailed by the cited span (coverage 0.88)"
+  },
+  {
+    "question": "ما هو المعيار المستخدم لقياس مدى تجمع النقاط في التجميع غير المشرف؟",
+    "chunk_id": "15_altaallum_ghayr_almushraf-c07ec0ac96ff04e9:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.83)"
+  },
+  {
+    "question": "ما هي الشروط الرياضية التي لا يمكن تحقيقها معًا إلا في حالات تافهة؟",
+    "chunk_id": "16_akhlaqiyat_aldhakaa_alistinaai-88ab86fce141e996:0002",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "ما هي الدالة التي تساعد على إزالة قيد الفصل الخطّي في الشبكات العصبية؟",
+    "chunk_id": "07_alshabakat_alasabiya-e29b1249563c986a:0001",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
+  },
+  {
+    "question": "كيفية إضافة الترميز الموضعي إلى النموذج الأصلي؟",
+    "chunk_id": "08_almuhawwilat_wa_aliyat_alintibah-7adf7511bc34e4da:0003",
+    "reason": "answer not entailed by the cited span (coverage 0.75)"
   }
 ]

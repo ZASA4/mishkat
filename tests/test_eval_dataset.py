@@ -387,3 +387,70 @@ def test_verify_unanswerable_rejects_a_contentless_question() -> None:
     ok, reason = verify_unanswerable("what is it?", corpus())
     assert ok is False
     assert "no content words" in reason
+
+
+# ------------------------------------------------------- supplementary passes
+
+
+def test_question_counts_by_chunk_ignores_unanswerables() -> None:
+    dataset = GoldenDataset(
+        name="t",
+        corpus_dir="c",
+        records=[
+            make_record(1, gold_chunk_id="doc:0001"),
+            make_record(2, gold_chunk_id="doc:0001", question="Another question?"),
+            make_record(3, gold_chunk_id="doc:0002", question="A third question?"),
+            GoldenRecord(
+                question_id="u-001", question="?", language="en", kind=QuestionKind.UNANSWERABLE
+            ),
+        ],
+    )
+    assert dataset.question_counts_by_chunk() == {"doc:0001": 2, "doc:0002": 1}
+
+
+def test_merge_appends_and_renumbers_sequentially() -> None:
+    base = GoldenDataset(
+        name="t",
+        corpus_dir="c",
+        records=[
+            make_record(1, question="First?"),
+            GoldenRecord(
+                question_id="u-001",
+                question="Unanswerable?",
+                language="en",
+                kind=QuestionKind.UNANSWERABLE,
+            ),
+        ],
+    )
+    merged = base.merge([make_record(2, "ar", question="Second?")])
+
+    assert [record.question_id for record in merged.records] == ["q-001", "u-001", "q-002"]
+    assert merged.counts()["answerable"] == 2
+    assert merged.counts()["ar"] == 1
+
+
+def test_merge_drops_duplicates_on_normalised_question_text() -> None:
+    """A second pass over the same corpus will legitimately re-propose old questions."""
+    base = GoldenDataset(
+        name="t", corpus_dir="c", records=[make_record(1, question="ما هو الطالب؟")]
+    )
+    merged = base.merge(
+        [
+            make_record(2, "ar", question="ما هو الطَّالِبُ؟"),  # same question, diacritics
+            make_record(3, "ar", question="A genuinely new question?"),
+        ]
+    )
+    assert len(merged.records) == 2
+    assert merged.records[-1].question == "A genuinely new question?"
+
+
+def test_merge_of_nothing_is_a_no_op() -> None:
+    base = GoldenDataset(name="t", corpus_dir="c", records=[make_record(1)])
+    assert base.merge([]).counts() == base.counts()
+
+
+def test_merge_preserves_the_original_records() -> None:
+    base = GoldenDataset(name="t", corpus_dir="c", records=[make_record(1, question="Keep me?")])
+    merged = base.merge([make_record(2, question="And me?")])
+    assert merged.records[0].question == "Keep me?"
+    assert merged.records[0].gold_span == base.records[0].gold_span

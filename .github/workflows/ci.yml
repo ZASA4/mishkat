@@ -48,6 +48,9 @@ jobs:
       - name: No stubs / TODOs in src
         run: uv run python scripts/check_no_stubs.py
 
+      - name: README benchmark tables match the committed results
+        run: uv run python scripts/check_benchmarks.py
+
       - name: Typecheck (mypy strict)
         run: uv run mypy
 

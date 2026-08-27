@@ -123,6 +123,51 @@ class GoldenDataset(BaseModel):
             },
         }
 
+    def question_counts_by_chunk(self) -> dict[str, int]:
+        """How many answerable questions each gold chunk already carries.
+
+        Used by a supplementary generation pass to spend its budget on the chunks that
+        are currently under-represented rather than re-milling the ones that already
+        produced three questions.
+        """
+        counts: dict[str, int] = {}
+        for record in self.answerable:
+            counts[record.gold_chunk_id] = counts.get(record.gold_chunk_id, 0) + 1
+        return counts
+
+    def merge(self, additions: list[GoldenRecord]) -> GoldenDataset:
+        """Append ``additions``, dropping duplicates and renumbering ids sequentially.
+
+        Duplicates are detected on normalised question text, not on id, because a second
+        generation pass over the same corpus will legitimately re-propose questions it
+        already made.
+        """
+        from mishkat.arabic import normalize_for_index
+
+        seen = {normalize_for_index(record.question) for record in self.records}
+        combined = list(self.records)
+        for record in additions:
+            key = normalize_for_index(record.question)
+            if key in seen:
+                continue
+            seen.add(key)
+            combined.append(record)
+
+        answerable = 0
+        unanswerable = 0
+        renumbered: list[GoldenRecord] = []
+        for record in combined:
+            if record.is_answerable:
+                answerable += 1
+                renumbered.append(record.model_copy(update={"question_id": f"q-{answerable:03d}"}))
+            else:
+                unanswerable += 1
+                renumbered.append(
+                    record.model_copy(update={"question_id": f"u-{unanswerable:03d}"})
+                )
+
+        return self.model_copy(update={"records": renumbered})
+
     # ---------------------------------------------------------------------- io
 
     def save(self, path: Path) -> Path:

@@ -309,3 +309,57 @@ person being graded, which is the one thing a study tool must be able to do. Cov
 cruder, instant, reproducible, and produces feedback of the form "close — you missed:
 stability, retrievability", which is actionable. The same reasoning as D-021, applied to
 the user-facing side.
+
+### D-026 — Fix the dataset's language skew by generating more Arabic, not by dropping English or moving the threshold
+**Phase:** P4
+**Chose:** A supplementary generation pass (`build-dataset --only-language ar --append`)
+that visits the Arabic chunks carrying the fewest questions first, skips anything already
+in the file, and merges the survivors. Result: 93 → 119 answerable, and 62% English →
+48.7% English (61 ar / 58 en).
+**Rejected:** (a) dropping ~8 English records at random to reach parity; (b) widening
+`max_language_skew` from 0.60 to 0.65.
+**Why:** Both rejected options make the *check* pass without making the *dataset* better.
+Dropping English questions throws away verified ground truth that cost an LLM pass to
+produce and shrinks the English sample right when the English numbers are the weaker
+ones. Widening the threshold is worse still: it edits the standard to fit the result,
+which is the precise failure mode this project's evaluation layer exists to avoid. Adding
+data was slower — a 29-chunk pass at roughly a minute per chunk — and it is the only one
+of the three that leaves the dataset stronger than it found it.
+
+### D-027 — Report accelerator memory alongside RSS, because RSS alone is wrong on Apple Silicon
+**Phase:** P4
+**Chose:** `SystemsReport` records process RSS, the Metal/CUDA driver allocation, their
+sum, and system-wide usage.
+**Rejected:** Reporting `psutil` RSS as "peak memory", which is what the first
+implementation did.
+**Why:** The first full evaluation run reported **188 MB peak RSS** for a process holding
+BGE-M3 and a 568M-parameter cross-encoder. That is not a small number, it is a wrong one:
+on Apple Silicon the weights live in unified memory managed by the Metal driver and never
+enter the process's resident set. The corrected measurement is 4,984 MB (601 MB RSS +
+4,384 MB Metal), which is both true and the only version that lets the 12 GB guardrail
+mean anything. A resource number nobody can act on is worse than no number.
+
+### D-028 — A machine-checked guard against README/benchmark drift
+**Phase:** P4
+**Chose:** `scripts/check_benchmarks.py` re-derives every figure in the README's
+`BENCHMARK:*` blocks from `docs/benchmarks/ablation.json` and
+`evals/results/baseline.json`, and fails if any disagrees. Wired into `make lint`,
+pre-commit and CI.
+**Rejected:** Trusting that whoever re-runs the eval remembers to update the README.
+**Why:** The headline claim of this project is that its numbers are real and
+reproducible. A README table that silently drifts from the data it claims to report
+would falsify exactly that claim, and it is the kind of drift nobody notices because
+nobody re-reads a table they wrote. Verified in both directions: perturbing groundedness
+from 0.828 to 0.928 makes the check exit 1 with the specific mismatch named.
+
+### D-029 — Progress logging with a projected finish, not just a spinner
+**Phase:** P4
+**Chose:** Both evaluation phases log position, percent, seconds-per-item and an ETA
+every ten items.
+**Rejected:** Leaving the phases silent, which is what they were.
+**Why:** The first `make eval` ran for 22 minutes with no output, and there was no way to
+tell a slow run from a hung one — I spent that time diagnosing a hang that was not
+happening. A long-running local job that cannot be watched will eventually be killed by
+someone who assumes it is stuck. The log now reads
+`done=20 of=50 percent=40% per_item_s=15.16 eta_s=455`, which answers the only question
+anyone actually has.

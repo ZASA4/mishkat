@@ -27,9 +27,12 @@ data/
 *.gguf
 *.bin
 
-# ---- Eval outputs that are regenerated ----
+# ---- Eval outputs ----
+# latest.json is regenerated on every run; the two baselines are committed, because a
+# regression gate with no committed baseline has nothing to compare against.
 evals/results/*.json
 !evals/results/baseline.json
+!evals/results/smoke-baseline.json
 !evals/results/.gitkeep
 
 # ---- Node / frontend ----

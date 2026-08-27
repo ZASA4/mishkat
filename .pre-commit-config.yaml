@@ -40,3 +40,9 @@ repos:
         entry: .venv/bin/python scripts/check_no_stubs.py
         language: system
         pass_filenames: false
+      - id: benchmarks-match
+        name: README benchmark tables match the committed results
+        entry: .venv/bin/python scripts/check_benchmarks.py
+        language: system
+        pass_filenames: false
+        files: ^(README\.md|docs/benchmarks/.*\.json|evals/results/baseline\.json)$

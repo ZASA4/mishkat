@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -50,6 +51,26 @@ log = get_logger(__name__)
 DEFAULT_ANSWER_SAMPLE = 24
 #: Fixed seed so two runs sample the same questions and are therefore comparable.
 ANSWER_SAMPLE_SEED = 20260826
+#: Emit a progress line every N items. A run over 119 questions with generation takes
+#: ~16 minutes on this hardware, and a run you cannot watch is a run you cannot tell
+#: apart from a hang — which is exactly what happened the first time this was executed.
+PROGRESS_EVERY = 10
+
+
+def _log_progress(event: str, done: int, total: int, started: float, **extra: Any) -> None:
+    """Report position, rate and a projected finish time for a long phase."""
+    elapsed = time.perf_counter() - started
+    rate = done / elapsed if elapsed > 0 else 0.0
+    remaining = (total - done) / rate if rate > 0 else 0.0
+    log.info(
+        f"{event}.progress",
+        done=done,
+        of=total,
+        percent=f"{done / total:.0%}",
+        per_item_s=round(1 / rate, 2) if rate > 0 else 0.0,
+        eta_s=round(remaining),
+        **extra,
+    )
 
 
 class EvalResults(BaseModel):
@@ -123,13 +144,17 @@ class Evaluator:
     ) -> tuple[RetrievalReport, list[QueryOutcome]]:
         """Score retrieval over every answerable question."""
         outcomes: list[QueryOutcome] = []
-        for record in dataset.answerable:
+        total = len(dataset.answerable)
+        started = time.perf_counter()
+        for position, record in enumerate(dataset.answerable, start=1):
             with bind_trace("eval.retrieve", question_id=record.question_id) as trace:
                 hits, elapsed_ms = self._retriever.timed_search(
                     record.question, top_k=top_k, mode=mode, trace=trace
                 )
             if stages is not None:
                 stages.add_trace(trace)
+            if position % PROGRESS_EVERY == 0 or position == total:
+                _log_progress("eval.retrieval", position, total, started, mode=mode.value)
             outcomes.append(
                 QueryOutcome(
                     question_id=record.question_id,
@@ -188,13 +213,14 @@ class Evaluator:
         selected.extend(dataset.unanswerable)
 
         outcomes: list[AnswerOutcome] = []
+        started = time.perf_counter()
         for position, record in enumerate(selected, start=1):
             with bind_trace("eval.answer", question_id=record.question_id) as trace:
                 outcomes.append(await self._score_one_answer(record, mode, trace))
             if stages is not None:
                 stages.add_trace(trace)
-            if position % 10 == 0:
-                log.info("eval.answers.progress", done=position, of=len(selected))
+            if position % PROGRESS_EVERY == 0 or position == len(selected):
+                _log_progress("eval.answers", position, len(selected), started)
 
         answerable_sampled = sum(1 for record in selected if record.is_answerable)
         return score_answers(outcomes), outcomes[:answerable_sampled]
@@ -236,6 +262,9 @@ class Evaluator:
         systems = SystemsReport(
             machine=machine_profile(),
             peak_rss_mb=memory.peak_mb,
+            peak_accelerator_mb=memory.peak_accelerator_mb,
+            peak_process_total_mb=memory.peak_total_mb,
+            peak_system_memory_gb=memory.peak_system_gb,
             baseline_rss_mb=baseline_rss,
             index_build_seconds=manifest.build_seconds if manifest else 0.0,
             index_chunk_count=manifest.chunk_count if manifest else 0,

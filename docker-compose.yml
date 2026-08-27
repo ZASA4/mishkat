@@ -1,0 +1,77 @@
+# Mishkat, containerised: the app plus its own Ollama.
+#
+#   docker compose up --build -d
+#   docker compose exec app python -m mishkat.cli index build --corpus sample_docs
+#   open http://localhost:8000
+#
+# Two named volumes carry everything expensive: `models` holds the embedding, reranker
+# and Whisper checkpoints (~4.7 GB), `ollama` holds the LLM weights (~4.7 GB). Both
+# survive `docker compose down`, so a rebuild does not re-download 9 GB.
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: mishkat-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      # `ollama list` rather than a curl against /api/tags, because the image has no curl.
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # Pulls the default model once, then exits. `app` waits for it to complete, so the
+  # first question after `up` does not fail with "model not found".
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: mishkat-ollama-pull
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "ollama pull ${MISHKAT_OLLAMA_MODEL:-qwen2.5:7b-instruct-q4_K_M}"
+    volumes:
+      - ollama:/root/.ollama
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mishkat-app
+    depends_on:
+      ollama-pull:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    environment:
+      MISHKAT_OLLAMA_BASE_URL: http://ollama:11434
+      MISHKAT_OLLAMA_MODEL: ${MISHKAT_OLLAMA_MODEL:-qwen2.5:7b-instruct-q4_K_M}
+      MISHKAT_DATA_DIR: /data
+      MISHKAT_MODELS_DIR: /models
+      MISHKAT_API_HOST: 0.0.0.0
+      MISHKAT_CORS_ORIGINS: http://localhost:8000,http://localhost:5173
+      # No GPU inside the container: torch has no CUDA here and MPS is not reachable
+      # from Linux containers on macOS. Embedding is correspondingly slower than native.
+      MISHKAT_EMBEDDING_DEVICE: cpu
+      MISHKAT_EMBEDDING_BATCH_SIZE: "4"
+      MISHKAT_RERANK_BATCH_SIZE: "4"
+    volumes:
+      - models:/models
+      - data:/data
+      # Mount your own course material here and re-run the index command.
+      - ./sample_docs:/app/sample_docs:ro
+    restart: unless-stopped
+
+volumes:
+  ollama:
+  models:
+  data:

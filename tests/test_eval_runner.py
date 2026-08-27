@@ -304,6 +304,20 @@ def test_watch_memory_records_a_peak() -> None:
         del ballast
     assert memory.peak_mb >= memory.start_mb
     assert memory.delta_mb >= 0
+    assert memory.peak_system_gb > 0
+    assert memory.peak_total_mb >= memory.peak_mb
+
+
+def test_accelerator_memory_is_reported_separately_from_rss() -> None:
+    """On Apple Silicon, model weights live in unified memory and never appear in RSS.
+
+    Reporting RSS alone produced a "peak memory" of 188 MB for a process holding BGE-M3
+    and a 568M cross-encoder, which is not a small number — it is a wrong one.
+    """
+    from mishkat_eval.systems import accelerator_memory_mb, system_memory_used_gb
+
+    assert accelerator_memory_mb() >= 0.0
+    assert system_memory_used_gb() > 0.0
 
 
 def test_timed_measures_a_block() -> None:
@@ -336,7 +350,8 @@ async def test_eval_summary_mentions_every_headline_number(
         "citation precision",
         "refusal accuracy",
         "latency by stage",
-        "peak RSS",
+        "peak memory",
+        "process+accelerator",
         "machine",
     ):
         assert expected in text, expected

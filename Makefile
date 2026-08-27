@@ -44,6 +44,8 @@ lint: lint-py lint-web ## Lint everything
 lint-py:
 	$(VENV)/bin/ruff check src tests scripts
 	$(VENV)/bin/ruff format --check src tests scripts
+	$(PY) scripts/check_no_stubs.py
+	$(PY) scripts/check_benchmarks.py
 
 lint-web:
 	@if [ -d web/node_modules ]; then cd web && npm run lint --silent; \
@@ -109,7 +111,8 @@ demo: ## One command: seed corpus, build index, launch app, open the browser
 ## Evaluation
 ## ----------------------------------------------------------------------------
 eval: ## Full eval -> evals/results/latest.json, diffed against baseline.json
-	$(PY) -m mishkat_eval.cli run --output evals/results/latest.json --baseline evals/results/baseline.json
+	$(PY) -m mishkat_eval.cli run --output evals/results/latest.json \
+		--baseline evals/results/baseline.json --answer-sample 40
 
 eval-smoke: ## Fast, model-free eval subset used by CI (fails on >3% nDCG@10 drop)
 	$(PY) -m mishkat_eval.cli run --smoke --output evals/results/smoke.json \

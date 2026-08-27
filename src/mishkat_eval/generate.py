@@ -353,17 +353,43 @@ class DatasetBuilder:
         *,
         questions_per_chunk: int = 2,
         max_chunks: int | None = None,
+        only_language: str | None = None,
+        existing: GoldenDataset | None = None,
+        include_unanswerable: bool = True,
     ) -> tuple[GoldenDataset, list[Rejection]]:
-        """Generate, verify and assemble the dataset."""
+        """Generate, verify and assemble the dataset.
+
+        ``only_language`` restricts generation to chunks of one language, and
+        ``existing`` makes the pass *supplementary*: questions already in that dataset
+        are skipped as duplicates, and the chunks that currently carry the fewest
+        questions are visited first, so a top-up pass spends its budget where the
+        coverage is thinnest instead of re-milling chunks that already produced three.
+        """
         chunks = load_corpus_chunks(corpus, self._settings)
         usable = [chunk for chunk in chunks if chunk.token_count >= MIN_CHUNK_TOKENS]
+        if only_language:
+            usable = [chunk for chunk in usable if chunk.language.value == only_language]
+        if existing is not None:
+            already = existing.question_counts_by_chunk()
+            usable.sort(key=lambda chunk: (already.get(chunk.chunk_id, 0), chunk.chunk_id))
         if max_chunks is not None:
             usable = usable[:max_chunks]
-        log.info("dataset.start", corpus=str(corpus), chunks=len(chunks), usable=len(usable))
+        log.info(
+            "dataset.start",
+            corpus=str(corpus),
+            chunks=len(chunks),
+            usable=len(usable),
+            only_language=only_language or "all",
+            supplementary=existing is not None,
+        )
 
         records: list[GoldenRecord] = []
         rejections: list[Rejection] = []
         seen_questions: set[str] = set()
+        if existing is not None:
+            seen_questions.update(
+                normalize_for_index(record.question) for record in existing.records
+            )
 
         for position, chunk in enumerate(usable, start=1):
             candidates, failure = await self._generate_for_chunk(chunk, questions_per_chunk)
@@ -410,7 +436,7 @@ class DatasetBuilder:
                 rejected=len(rejections),
             )
 
-        for language, question in UNANSWERABLE_QUESTIONS:
+        for language, question in UNANSWERABLE_QUESTIONS if include_unanswerable else []:
             ok, reason = verify_unanswerable(question, chunks)
             if not ok:
                 rejections.append(Rejection(question, "", f"not actually unanswerable: {reason}"))
@@ -451,6 +477,9 @@ def build_dataset_sync(
     *,
     questions_per_chunk: int = 2,
     max_chunks: int | None = None,
+    only_language: str | None = None,
+    existing: GoldenDataset | None = None,
+    include_unanswerable: bool = True,
 ) -> tuple[GoldenDataset, list[Rejection]]:
     """Synchronous wrapper used by the CLI."""
 
@@ -458,7 +487,12 @@ def build_dataset_sync(
         builder = DatasetBuilder(settings)
         try:
             return await builder.build(
-                corpus, questions_per_chunk=questions_per_chunk, max_chunks=max_chunks
+                corpus,
+                questions_per_chunk=questions_per_chunk,
+                max_chunks=max_chunks,
+                only_language=only_language,
+                existing=existing,
+                include_unanswerable=include_unanswerable,
             )
         finally:
             await builder.aclose()
@@ -466,12 +500,22 @@ def build_dataset_sync(
     return asyncio.run(run())
 
 
-def write_rejections(rejections: list[Rejection], path: Path) -> Path:
-    """Persist rejected candidates so the generator's pass rate stays auditable."""
+def write_rejections(rejections: list[Rejection], path: Path, *, append: bool = False) -> Path:
+    """Persist rejected candidates so the generator's pass rate stays auditable.
+
+    ``append`` keeps the history from earlier passes: a supplementary run that silently
+    overwrote the rejects file would destroy the very evidence that makes the pass rate
+    checkable.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload: list[dict[str, Any]] = [
+    payload: list[dict[str, Any]] = []
+    if append and path.is_file():
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(loaded, list):
+            payload.extend(item for item in loaded if isinstance(item, dict))
+    payload.extend(
         {"question": item.question, "chunk_id": item.chunk_id, "reason": item.reason}
         for item in rejections
-    ]
+    )
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path

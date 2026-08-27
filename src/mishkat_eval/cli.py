@@ -55,24 +55,57 @@ def build_dataset(
     ),
     output: Annotated[Path, typer.Option("--output")] = DEFAULT_DATASET,
     questions_per_chunk: Annotated[int, typer.Option("--per-chunk", min=1, max=5)] = 2,
+    only_language: Annotated[
+        str, typer.Option("--only-language", help="Restrict generation to 'ar' or 'en'.")
+    ] = "",
+    append: Annotated[
+        bool,
+        typer.Option(
+            "--append/--replace",
+            help="Merge into the existing dataset at --output instead of replacing it.",
+        ),
+    ] = False,
 ) -> None:
-    """Generate the golden dataset from the corpus and verify every question."""
+    """Generate the golden dataset from the corpus and verify every question.
+
+    ``--only-language ar --append`` runs a supplementary pass: it visits the Arabic
+    chunks carrying the fewest questions first, skips anything already in the file, and
+    merges the survivors in. That is how a language imbalance gets fixed by adding data
+    rather than by discarding English questions or widening the threshold.
+    """
+    if only_language and only_language not in {"ar", "en"}:
+        raise typer.BadParameter("--only-language must be 'ar' or 'en'")
+
     settings = get_settings()
+    existing = GoldenDataset.load(output) if append and output.is_file() else None
+
     dataset, rejections = build_dataset_sync(
-        corpus, settings, questions_per_chunk=questions_per_chunk
+        corpus,
+        settings,
+        questions_per_chunk=questions_per_chunk,
+        only_language=only_language or None,
+        existing=existing,
+        include_unanswerable=existing is None,
     )
+
+    added = len(dataset.answerable)
+    if existing is not None:
+        dataset = existing.merge(dataset.records)
+        console.print(f"[cyan]supplementary pass:[/cyan] {added} new question(s) accepted")
+
     dataset.save(output)
     rejects_path = output.with_suffix(".rejected.json")
-    write_rejections(rejections, rejects_path)
+    write_rejections(rejections, rejects_path, append=existing is not None)
 
     counts = dataset.counts()
-    total_candidates = counts["answerable"] + len(rejections)
+    total_candidates = added + len(rejections)
+    pass_rate = added / total_candidates if total_candidates else 0.0
     console.print(
         f"[green]{counts['answerable']}[/green] answerable "
-        f"({counts['ar']} ar / {counts['en']} en) + "
+        f"({counts['ar']} ar / {counts['en']} en, including unanswerable) + "
         f"[green]{counts['unanswerable']}[/green] unanswerable\n"
-        f"[yellow]{len(rejections)}[/yellow] candidates rejected "
-        f"({counts['answerable'] / total_candidates:.0%} verification pass rate)\n"
+        f"[yellow]{len(rejections)}[/yellow] candidates rejected this pass "
+        f"({pass_rate:.0%} verification pass rate)\n"
         f"mean gold ambiguity {dataset.mean_ambiguity}\n"
         f"written to {output} · rejects to {rejects_path}"
     )
