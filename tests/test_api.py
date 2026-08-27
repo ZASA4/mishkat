@@ -373,3 +373,117 @@ def test_openapi_schema_is_generated(client: TestClient) -> None:
     assert schema["info"]["title"] == "Mishkat API"
     assert "/api/ask" in schema["paths"]
     assert "/health" in schema["paths"]
+
+
+# --------------------------------------------------- stale index (regression)
+
+
+def test_a_mismatched_embedder_gives_an_actionable_503_not_a_lance_crash(
+    indexed: Settings, tmp_path: Path
+) -> None:
+    """Regression: querying a 1024-d index with a 384-d embedder used to 500.
+
+    LanceDB raises a bare `RuntimeError: lance error: Invalid user input` from deep
+    inside the request, which reaches the client with no hint that the fix is a rebuild.
+    `index_status()` now runs the same staleness check the CLI does.
+
+    The mismatch is created by rewriting the manifest rather than by configuring a real
+    second model: naming an unavailable model would send `build_embedder` down its
+    fallback chain and *download* one, which no test in this suite is allowed to do.
+    """
+    import shutil
+
+    data_dir = tmp_path / "data"
+    shutil.copytree(indexed.data_dir, data_dir)
+    settings = indexed.model_copy(update={"data_dir": data_dir})
+
+    manifest = json.loads(settings.manifest_path.read_text(encoding="utf-8"))
+    manifest["embedding_model"] = "BAAI/bge-m3"
+    manifest["embedding_dimension"] = 1024
+    settings.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with TestClient(create_app(settings), raise_server_exceptions=False) as client:
+        health = client.get("/health").json()
+        assert health["status"] == "degraded"
+        assert "bge-m3" in health["index_detail"]
+        assert "make reindex" in health["index_detail"]
+
+        for path, payload in (
+            ("/api/ask", {"question": "what is Adam"}),
+            ("/api/search", {"query": "Adam"}),
+            ("/api/study/flashcards", {"topic": "Adam"}),
+            ("/api/study/quiz", {"topic": "Adam"}),
+            ("/api/study/mindmap", {"topic": "Adam"}),
+        ):
+            response = client.post(path, json=payload)
+            assert response.status_code == 503, f"{path} returned {response.status_code}"
+            assert "make reindex" in response.json()["detail"]
+
+
+# --------------------------------------------------------------- study routes
+
+
+def test_study_flashcards_and_anki_export(client: TestClient) -> None:
+    response = client.post(
+        "/api/study/flashcards", json={"topic": "Adam optimiser decay", "limit": 3}
+    )
+    assert response.status_code == 200, response.text
+    cards = response.json()["cards"]
+    assert cards
+    assert all(card["source_path"] for card in cards)
+
+    export = client.post("/api/study/flashcards/export", json={"cards": cards, "deck": "Test Deck"})
+    assert export.status_code == 200
+    assert export.headers["content-type"] == "application/octet-stream"
+    assert len(export.content) > 10_000  # a real Anki package, not an empty zip
+
+
+def test_study_export_rejects_an_empty_deck(client: TestClient) -> None:
+    assert client.post("/api/study/flashcards/export", json={"cards": []}).status_code == 422
+
+
+def test_study_quiz_generate_and_grade(client: TestClient) -> None:
+    generated = client.post(
+        "/api/study/quiz", json={"topic": "Adam optimiser decay", "mcq_count": 1, "short_count": 1}
+    )
+    assert generated.status_code == 200, generated.text
+    quiz = generated.json()["quiz"]
+    assert quiz["questions"]
+
+    graded = client.post("/api/study/quiz/grade", json={"quiz": quiz, "answers": {}})
+    assert graded.status_code == 200
+    body = graded.json()
+    # Every unanswered question is scored, never silently dropped.
+    assert body["total_count"] == len(quiz["questions"])
+    assert body["correct_count"] == 0
+
+
+def test_study_mindmap_returns_mermaid_with_citations(client: TestClient) -> None:
+    response = client.post("/api/study/mindmap", json={"topic": "Adam optimiser decay"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["mermaid"].startswith("mindmap")
+    assert body["citations"]
+
+
+def test_study_review_applies_fsrs_and_previews_every_button(client: TestClient) -> None:
+    response = client.post("/api/study/review", json={"card_id": "c1", "rating": 3})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["card"]["state"] == "review"
+    assert body["card"]["scheduled_days"] >= 1
+    assert set(body["preview"]) == {"again", "hard", "good", "easy"}
+    assert body["log"]["rating"] == 3
+
+
+def test_study_review_rejects_an_invalid_grade(client: TestClient) -> None:
+    assert client.post("/api/study/review", json={"card_id": "c", "rating": 9}).status_code == 422
+
+
+def test_study_schedule_reports_what_is_due(client: TestClient) -> None:
+    reviewed = client.post("/api/study/review", json={"card_id": "c1", "rating": 1}).json()["card"]
+    response = client.post("/api/study/schedule", json={"cards": [reviewed], "limit": 10})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 1
+    assert set(body["by_state"]) <= {"new", "learning", "review", "relearning"}

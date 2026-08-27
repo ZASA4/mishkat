@@ -81,8 +81,11 @@ cov: ## Coverage report as HTML
 sample-docs: ## Generate the synthetic bilingual sample corpus
 	$(PY) scripts/make_sample_docs.py
 
-index: ## Build the hybrid index from sample_docs/
-	$(PY) -m mishkat.cli index build --corpus sample_docs
+# Point at your own material with: make index CORPUS=~/my-course
+CORPUS ?= sample_docs
+
+index: ## Build the hybrid index (override with CORPUS=path/to/your/material)
+	$(PY) -m mishkat.cli index build --corpus "$(CORPUS)"
 
 reindex: clean-index index ## Rebuild the index from scratch
 
@@ -122,7 +125,7 @@ eval-ablation: ## dense vs bm25 vs hybrid vs hybrid+reranker -> docs/benchmarks/
 	$(PY) -m mishkat_eval.cli ablation --output docs/benchmarks
 
 dataset: ## Regenerate + self-verify the golden dataset from the corpus
-	$(PY) -m mishkat_eval.cli build-dataset --corpus sample_docs
+	$(PY) -m mishkat_eval.cli build-dataset --corpus "$(CORPUS)"
 
 screenshots: ## Capture UI screenshots into docs/screenshots/
 	@cd web && npm run screenshots --silent

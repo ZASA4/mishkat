@@ -193,6 +193,8 @@ flowchart LR
 Full detail in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the reasoning behind each
 non-obvious choice is in [`docs/adr/`](docs/adr/), and every autonomous judgement call
 made while building it is logged in [`DECISIONS.md`](DECISIONS.md).
+[`docs/SELF-REVIEW.md`](docs/SELF-REVIEW.md) is a hostile read of the finished repository —
+six defects found and fixed, eight weaknesses accepted and stated.
 
 ### What it ingests
 
@@ -295,10 +297,11 @@ make dev                    # API on :8000, web on :5173
 make freshclone             # clone into /tmp and follow this README verbatim
 ```
 
-CI runs lint → typecheck → test → build → an eval smoke subset that **fails the build if
-nDCG@10 drops more than 3%** against the committed baseline. It runs on `ubuntu-latest`
-with no models: a deterministic hashing embedder and a deterministic extractive LLM
-stand-in exercise the real pipeline end to end in under two minutes.
+CI runs lint → typecheck → test → build → e2e → an eval smoke subset that **fails the
+build if nDCG@10 drops more than 3%** against the committed baseline. It runs on
+`ubuntu-latest` with no models: a deterministic hashing embedder and a deterministic
+extractive LLM stand-in exercise the real pipeline end to end. Measured locally, that
+subset builds the index in 33.9 s and evaluates 119 questions in 1.9 s.
 
 ## Licence
 

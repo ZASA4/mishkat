@@ -13,7 +13,7 @@ from pathlib import Path
 
 from mishkat.config import Settings, get_settings
 from mishkat.generation.answer import AnswerEngine
-from mishkat.index.builder import IndexManifest, load_manifest
+from mishkat.index.builder import IndexManifest, index_is_stale, load_manifest
 from mishkat.llm.base import LLMProvider
 from mishkat.llm.factory import build_llm
 from mishkat.observability import get_logger
@@ -57,10 +57,23 @@ class AppState:
         return load_manifest(self.settings)
 
     def index_status(self) -> tuple[bool, str]:
-        """Whether the index is present and usable with the configured embedder."""
+        """Whether the index is present *and usable with the configured embedder*.
+
+        Checking only that a manifest exists is not enough. Querying a 1024-dimensional
+        BGE-M3 index with 384-dimensional vectors is not an error any library catches
+        for you — LanceDB raises a bare `RuntimeError: lance error: Invalid user input`
+        from deep inside a request, which reaches the client as a 500 with no hint that
+        the fix is `make reindex`. `index_is_stale` produces that hint, so it belongs
+        here rather than only in the CLI.
+        """
         manifest = self.manifest()
         if manifest is None:
             return False, "no index has been built — run `make index`"
+
+        stale = index_is_stale(self.retriever.embedder, self.settings)
+        if stale is not None:
+            return False, f"{stale} — rebuild it with `make reindex`"
+
         return True, (
             f"{manifest.chunk_count} chunks from {manifest.document_count} documents, "
             f"built with {manifest.embedding_model}"
