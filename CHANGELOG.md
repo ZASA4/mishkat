@@ -100,5 +100,5 @@ passage. The question set is easier than real student questions. The Docker imag
 never been built. See [Limitations](README.md#limitations) and
 [`docs/SELF-REVIEW.md`](docs/SELF-REVIEW.md) for the full list.
 
-[Unreleased]: https://github.com/OWNER/mishkat/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/OWNER/mishkat/releases/tag/v1.0.0
+[Unreleased]: https://github.com/ZASA4/mishkat/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ZASA4/mishkat/releases/tag/v1.0.0
