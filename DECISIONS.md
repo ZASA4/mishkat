@@ -485,3 +485,28 @@ so it is recorded in `docs/SELF-REVIEW.md` as a finding rather than quietly patc
 The tag is left as-is because re-pointing a published ref rewrites something others may
 already have fetched, and that is the repository owner's call, not a decision to take
 unilaterally while tidying.
+
+### D-040 — The evaluator scores only questions whose gold chunk is in the index
+**Phase:** post-release
+**Chose:** `Evaluator.applicable()` splits the answerable questions by whether their gold
+chunk is present, scores only those, and records the excluded count in the results file
+and in the printed summary. The baseline diff warns loudly when the two runs skipped
+different numbers.
+**Rejected:** Regenerating the smoke baseline until the numbers happened to line up.
+**Why:** The second CI failure was the `eval-smoke` gate, and the cause was that CI
+installs no ML extras, so it cannot transcribe the two audio lectures: its index has 67
+chunks where a full local build has 71. Ten of the 119 questions have gold chunks that
+simply do not exist there. Scoring them measures the *corpus* rather than the ranking,
+and comparing a 71-chunk score against a 67-chunk one and calling the difference a
+regression is a false alarm dressed as a metric.
+
+Filtering is the correct behaviour in general, not a CI workaround — any deployment whose
+index lags the dataset hits the same thing. The count is surfaced rather than swallowed
+because a silently shrinking benchmark is how a score improves without the system doing
+so; the diff refuses to present deltas as like-for-like when the question sets differ.
+
+Measured after the fix: 109 of 119 questions scored, nDCG@10 0.8891, gate +0.0%.
+The three questions whose gold chunks come from the scanned PDF are left in — Linux and
+macOS Tesseract may produce slightly different text and shift those ordinals, but the
+worst case is a 0.36% swing against a 3% tolerance, so an exclusion flag would be
+machinery bought for nothing.

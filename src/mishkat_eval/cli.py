@@ -181,7 +181,13 @@ def run(
     previous = EvalResults.load(baseline)
     diffs = diff_against_baseline(results, previous)
     console.print(f"\n[bold]vs baseline ({baseline})[/bold]")
-    console.print(format_diff(diffs))
+    console.print(
+        format_diff(
+            diffs,
+            skipped=results.skipped_questions,
+            baseline_skipped=previous.skipped_questions,
+        )
+    )
 
     if fail_under_ndcg_drop > 0:
         ndcg = next(diff for diff in diffs if diff.metric == "retrieval.ndcg_at_10")

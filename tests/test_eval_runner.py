@@ -355,3 +355,71 @@ async def test_eval_summary_mentions_every_headline_number(
         "machine",
     ):
         assert expected in text, expected
+
+
+# ------------------------------------------- gold-chunk presence (regression)
+
+
+def test_applicable_excludes_questions_whose_gold_chunk_is_missing(
+    evaluator: Evaluator, dataset: GoldenDataset
+) -> None:
+    """CI has no ML extras, so it cannot transcribe audio and its index is smaller.
+
+    Scoring a question whose gold chunk is absent measures the corpus, not the ranking —
+    and comparing a 71-chunk score against a 67-chunk one and calling the difference a
+    regression is exactly the false alarm this filter prevents.
+    """
+    ghost = GoldenRecord(
+        question_id="q-ghost",
+        question="a question about a chunk that is not indexed",
+        language="en",
+        kind=QuestionKind.FACTUAL,
+        gold_chunk_id="doc-not-in-index:0000",
+        gold_doc_id="doc-not-in-index",
+        gold_source_path="sample_docs/absent.md",
+        gold_locator="p. 1",
+        gold_span="text",
+        reference_answer="answer",
+        answer_keywords=["absent"],
+    )
+    widened = dataset.model_copy(update={"records": [*dataset.records, ghost]})
+
+    applicable, skipped = evaluator.applicable(widened)
+    assert skipped == ["q-ghost"]
+    assert len(applicable) == len(dataset.answerable)
+    assert all(record.question_id != "q-ghost" for record in applicable)
+
+
+async def test_a_skipped_question_is_counted_in_the_results(
+    evaluator: Evaluator, dataset: GoldenDataset
+) -> None:
+    """The count is recorded so a shrinking benchmark cannot look like an improving one."""
+    ghost = GoldenRecord(
+        question_id="q-ghost",
+        question="unindexed",
+        language="ar",
+        kind=QuestionKind.FACTUAL,
+        gold_chunk_id="nope:0000",
+        gold_doc_id="nope",
+        gold_source_path="x.md",
+        gold_locator="p. 1",
+        gold_span="text",
+        reference_answer="a",
+        answer_keywords=["k"],
+    )
+    widened = dataset.model_copy(update={"records": [*dataset.records, ghost]})
+
+    run = await evaluator.run(widened, mode=RetrievalMode.HYBRID, skip_answers=True)
+    results = to_results(run, widened, mode=RetrievalMode.HYBRID, smoke=True)
+    assert results.skipped_questions == 1
+    assert run.retrieval.queries == len(dataset.answerable)
+
+
+def test_diff_warns_when_the_two_runs_scored_different_question_sets() -> None:
+    text = format_diff(
+        diff_against_baseline(make_results(0.9), make_results(0.9)),
+        skipped=10,
+        baseline_skipped=0,
+    )
+    assert "different question sets" in text
+    assert "not a like-for-like" in text

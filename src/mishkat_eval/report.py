@@ -231,6 +231,14 @@ def format_eval_summary(results: EvalResults) -> str:
         f"dataset          {results.dataset} · {results.dataset_counts.get('answerable', 0)} "
         f"answerable + {results.dataset_counts.get('unanswerable', 0)} unanswerable",
         f"mode             {results.mode}",
+        *(
+            [
+                f"[yellow]skipped          {results.skipped_questions} question(s) — "
+                f"gold chunk not in the index[/yellow]"
+            ]
+            if results.skipped_questions
+            else []
+        ),
         "",
         "retrieval",
         f"  Recall@1/3/5/10  {recall.get('@1', 0):.3f} / {recall.get('@3', 0):.3f} / "
@@ -288,9 +296,21 @@ def format_eval_summary(results: EvalResults) -> str:
     return "\n".join(lines)
 
 
-def format_diff(diffs: list[BaselineDiff]) -> str:
-    """The baseline comparison table."""
-    lines = [
+def format_diff(diffs: list[BaselineDiff], *, skipped: int = 0, baseline_skipped: int = 0) -> str:
+    """The baseline comparison table.
+
+    A change in how many questions were skipped is reported first, because it means the
+    two runs did not score the same benchmark and every delta below is suspect.
+    """
+    lines = []
+    if skipped != baseline_skipped:
+        lines += [
+            f"⚠ this run skipped {skipped} question(s), the baseline skipped "
+            f"{baseline_skipped} — the two runs scored different question sets, so the "
+            "deltas below are not a like-for-like comparison",
+            "",
+        ]
+    lines += [
         f"{'metric':<34} {'baseline':>10} {'current':>10} {'delta':>10} {'rel':>9}",
         "-" * 76,
     ]

@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-08-27T09:18:37.519516Z",
+  "run_at": "2026-08-27T11:59:47.066720Z",
   "dataset": "mishkat-course-qa",
   "dataset_counts": {
     "total": 129,
@@ -16,41 +16,42 @@
   "mode": "hybrid",
   "smoke": true,
   "answer_sample_size": 0,
+  "skipped_questions": 10,
   "retrieval": {
-    "queries": 119,
+    "queries": 109,
     "recall": {
-      "@1": 0.7731,
-      "@3": 0.9328,
-      "@5": 0.9664,
-      "@10": 0.9916
+      "@1": 0.7615,
+      "@3": 0.9358,
+      "@5": 0.9817,
+      "@10": 0.9908
     },
-    "mrr": 0.8591,
-    "ndcg_at_10": 0.8921,
+    "mrr": 0.8548,
+    "ndcg_at_10": 0.8891,
     "misses": 1,
     "latency_ms": {
-      "p50": 9.17,
-      "p95": 14.21,
-      "p99": 18.25,
-      "mean": 8.92
+      "p50": 7.97,
+      "p95": 14.72,
+      "p99": 15.97,
+      "mean": 8.49
     },
     "by_language": {
       "ar": {
-        "recall_at_1": 0.7869,
-        "recall_at_3": 0.9508,
-        "recall_at_5": 0.9508,
-        "recall_at_10": 0.9836,
-        "mrr": 0.8681,
-        "ndcg_at_10": 0.897,
-        "queries": 61.0
+        "recall_at_1": 0.7593,
+        "recall_at_3": 0.9444,
+        "recall_at_5": 0.963,
+        "recall_at_10": 0.9815,
+        "mrr": 0.853,
+        "ndcg_at_10": 0.8854,
+        "queries": 54.0
       },
       "en": {
-        "recall_at_1": 0.7586,
-        "recall_at_3": 0.9138,
-        "recall_at_5": 0.9828,
+        "recall_at_1": 0.7636,
+        "recall_at_3": 0.9273,
+        "recall_at_5": 1.0,
         "recall_at_10": 1.0,
-        "mrr": 0.8497,
-        "ndcg_at_10": 0.8871,
-        "queries": 58.0
+        "mrr": 0.8567,
+        "ndcg_at_10": 0.8926,
+        "queries": 55.0
       }
     }
   },
@@ -82,46 +83,46 @@
       "device": "mps",
       "torch": "2.13.0"
     },
-    "peak_rss_mb": 335.1,
+    "peak_rss_mb": 335.7,
     "peak_accelerator_mb": 0.5,
-    "peak_process_total_mb": 335.6,
-    "peak_system_memory_gb": 13.79,
-    "baseline_rss_mb": 163.1,
-    "index_build_seconds": 33.909,
-    "index_chunk_count": 71,
+    "peak_process_total_mb": 336.2,
+    "peak_system_memory_gb": 12.97,
+    "baseline_rss_mb": 164.4,
+    "index_build_seconds": 3.635,
+    "index_chunk_count": 67,
     "embedding_model": "hash-test",
     "llm_model": "",
     "stage_latency_ms": {
       "retrieve.dense": {
-        "p50": 2.69,
-        "p95": 3.52,
-        "p99": 3.76,
-        "mean": 2.83,
-        "calls": 119.0
+        "p50": 2.7,
+        "p95": 3.28,
+        "p99": 4.04,
+        "mean": 2.89,
+        "calls": 109.0
       },
       "retrieve.fuse": {
         "p50": 0.01,
-        "p95": 0.03,
-        "p99": 0.04,
+        "p95": 0.02,
+        "p99": 0.03,
         "mean": 0.02,
-        "calls": 119.0
+        "calls": 109.0
       },
       "retrieve.lexical": {
         "p50": 0.55,
-        "p95": 0.71,
-        "p99": 1.02,
-        "mean": 0.65,
-        "calls": 119.0
+        "p95": 0.7,
+        "p99": 0.85,
+        "mean": 0.64,
+        "calls": 109.0
       },
       "total": {
-        "p50": 9.18,
-        "p95": 14.24,
-        "p99": 18.27,
-        "mean": 8.94,
-        "calls": 119.0
+        "p50": 7.98,
+        "p95": 14.75,
+        "p99": 15.99,
+        "mean": 8.51,
+        "calls": 109.0
       }
     },
     "tokens_per_second": 0.0,
-    "wall_clock_seconds": 1.85
+    "wall_clock_seconds": 1.908
   }
 }

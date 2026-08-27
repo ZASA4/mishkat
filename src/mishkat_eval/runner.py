@@ -83,6 +83,10 @@ class EvalResults(BaseModel):
     mode: str
     smoke: bool = False
     answer_sample_size: int = 0
+    #: How many answerable questions were excluded because their gold chunk is absent
+    #: from the index. Non-zero means the run scored a *subset*; the number is recorded
+    #: so a shrinking benchmark can never masquerade as an improving one.
+    skipped_questions: int = 0
     retrieval: dict[str, Any] = Field(default_factory=dict)
     answers: dict[str, Any] = Field(default_factory=dict)
     systems: dict[str, Any] = Field(default_factory=dict)
@@ -110,6 +114,8 @@ class EvalRun:
     systems: SystemsReport
     answer_sample_size: int = 0
     per_query: list[dict[str, Any]] = field(default_factory=list)
+    #: Questions excluded because their gold chunk is not in the index.
+    skipped_question_ids: list[str] = field(default_factory=list)
 
 
 class Evaluator:
@@ -134,6 +140,33 @@ class Evaluator:
 
     # -------------------------------------------------------------------- retrieval
 
+    def indexed_chunk_ids(self) -> set[str]:
+        """Every chunk id currently in the index."""
+        return {chunk.chunk_id for chunk in self._retriever.store.all_chunks()}
+
+    def applicable(self, dataset: GoldenDataset) -> tuple[list[GoldenRecord], list[str]]:
+        """Split the answerable questions into those the index can answer, and the rest.
+
+        A question whose gold chunk is not in the index cannot be retrieved by any
+        retriever, so scoring it measures the *corpus* rather than the ranking. That
+        matters concretely: CI installs no ML extras, so it cannot transcribe the two
+        audio lectures, and its index has 67 chunks where a full local build has 71.
+        Comparing a 71-chunk score against a 67-chunk one is comparing two different
+        benchmarks and calling the difference a regression.
+
+        The skipped ids are returned rather than swallowed, and the count is written into
+        the results file, so a shrinking question set is visible instead of silently
+        flattering or punishing the score.
+        """
+        present = self.indexed_chunk_ids()
+        keep = [record for record in dataset.answerable if record.gold_chunk_id in present]
+        dropped = [
+            record.question_id
+            for record in dataset.answerable
+            if record.gold_chunk_id not in present
+        ]
+        return keep, dropped
+
     def evaluate_retrieval(
         self,
         dataset: GoldenDataset,
@@ -141,12 +174,18 @@ class Evaluator:
         mode: RetrievalMode,
         top_k: int = 10,
         stages: StageAccumulator | None = None,
+        records: list[GoldenRecord] | None = None,
     ) -> tuple[RetrievalReport, list[QueryOutcome]]:
-        """Score retrieval over every answerable question."""
+        """Score retrieval over the answerable questions.
+
+        ``records`` overrides the question set, which is how the caller passes the
+        subset whose gold chunks are actually present in the index.
+        """
+        answerable = records if records is not None else dataset.answerable
         outcomes: list[QueryOutcome] = []
-        total = len(dataset.answerable)
+        total = len(answerable)
         started = time.perf_counter()
-        for position, record in enumerate(dataset.answerable, start=1):
+        for position, record in enumerate(answerable, start=1):
             with bind_trace("eval.retrieve", question_id=record.question_id) as trace:
                 hits, elapsed_ms = self._retriever.timed_search(
                     record.question, top_k=top_k, mode=mode, trace=trace
@@ -205,9 +244,10 @@ class Evaluator:
         ten questions would be meaningless.
         """
         rng = random.Random(ANSWER_SAMPLE_SEED)
+        applicable, _ = self.applicable(dataset)
         selected: list[GoldenRecord] = []
         for language in ("ar", "en"):
-            pool = [record for record in dataset.answerable if record.language == language]
+            pool = [record for record in applicable if record.language == language]
             rng.shuffle(pool)
             selected.extend(pool[: max(sample_size // 2, 1)])
         selected.extend(dataset.unanswerable)
@@ -240,9 +280,19 @@ class Evaluator:
         stages = StageAccumulator()
         baseline_rss = current_rss_mb()
 
+        applicable, skipped = self.applicable(dataset)
+        if skipped:
+            log.warning(
+                "eval.questions_skipped",
+                skipped=len(skipped),
+                of=len(dataset.answerable),
+                reason="gold chunk is not in the index",
+                examples=skipped[:5],
+            )
+
         with watch_memory() as memory, timed() as wall:
             retrieval, query_outcomes = self.evaluate_retrieval(
-                dataset, mode=mode, top_k=top_k, stages=stages
+                dataset, mode=mode, top_k=top_k, stages=stages, records=applicable
             )
             memory.sample()
 
@@ -291,6 +341,7 @@ class Evaluator:
             systems=systems,
             answer_sample_size=sample_size,
             per_query=per_query,
+            skipped_question_ids=skipped,
         )
 
     async def aclose(self) -> None:
@@ -309,6 +360,7 @@ def to_results(
         mode=mode.value,
         smoke=smoke,
         answer_sample_size=run.answer_sample_size,
+        skipped_questions=len(run.skipped_question_ids),
         retrieval=run.retrieval.to_dict(),
         answers=run.answers.to_dict(),
         systems=run.systems.to_dict(),
